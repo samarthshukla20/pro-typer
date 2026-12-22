@@ -74,7 +74,11 @@ public class GoogleAuthHelper {
                 .addOnCompleteListener(activity, task -> {
                     if (task.isSuccessful()) {
                         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
-                        CloudSyncManager.syncOnLogin(activity, new CloudSyncManager.SyncCallback() {
+                        boolean isNewGoogleAccount = task.getResult() != null
+                                && task.getResult().getAdditionalUserInfo() != null
+                                && task.getResult().getAdditionalUserInfo().isNewUser();
+
+                        CloudSyncManager.syncOnLogin(activity, isNewGoogleAccount, new CloudSyncManager.SyncCallback() {
                             @Override
                             public void onSyncSuccess(boolean restoredFromCloud) {
                                 callback.onSuccess(user, restoredFromCloud);

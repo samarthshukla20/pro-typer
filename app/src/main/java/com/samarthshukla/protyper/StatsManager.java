@@ -1,11 +1,15 @@
 package com.samarthshukla.protyper;
 
 import androidx.annotation.NonNull;
+
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
+import com.google.firebase.database.MutableData;
+import com.google.firebase.database.Transaction;
+
 import java.util.HashMap;
 
 public class StatsManager {
@@ -74,62 +78,144 @@ public class StatsManager {
     }
 
     // 3. GUEST-TO-GOOGLE STATS MERGE
-    public static void migrateGuestStatsToGoogle(String guestId, String googleUid, Runnable onComplete) {
-        if (guestId == null || googleUid == null || guestId.equals(googleUid)) {
-            if (onComplete != null) onComplete.run();
+    public static void migrateGuestStatsToGoogle(
+            String[] guestIds,
+            String googleUid,
+            Runnable onComplete
+    ) {
+        migrateGuestStatsAtIndex(guestIds, 0, googleUid, onComplete);
+    }
+
+
+    private static void migrateGuestStatsAtIndex(
+            String[] guestIds,
+            int index,
+            String googleUid,
+            Runnable onComplete
+    ) {
+        if (index >= guestIds.length) {
+            onComplete.run();
             return;
         }
 
-        DatabaseReference rootRef = FirebaseDatabase.getInstance().getReference("users");
-        DatabaseReference guestRef = rootRef.child(guestId);
-        DatabaseReference googleRef = rootRef.child(googleUid);
+        String guestId = guestIds[index];
 
-        guestRef.addListenerForSingleValueEvent(new ValueEventListener() {
+        DatabaseReference guestRef = FirebaseDatabase.getInstance()
+                .getReference("users")
+                .child(guestId);
+
+        DatabaseReference googleRef = FirebaseDatabase.getInstance()
+                .getReference("users")
+                .child(googleUid);
+
+        guestRef.addListenerForSingleValueEvent(new com.google.firebase.database.ValueEventListener() {
+
             @Override
-            public void onDataChange(@NonNull DataSnapshot guestSnap) {
-                if (!guestSnap.exists()) {
-                    if (onComplete != null) onComplete.run();
-                    return;
-                }
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
 
-                int gHighWpm = guestSnap.hasChild("highest_wpm") ? guestSnap.child("highest_wpm").getValue(Integer.class) : 0;
-                int gTotalMatches = guestSnap.hasChild("total_matches") ? guestSnap.child("total_matches").getValue(Integer.class) : 0;
-                int gMultiMatches = guestSnap.hasChild("multiplayer_matches") ? guestSnap.child("multiplayer_matches").getValue(Integer.class) : 0;
-                int gWins = guestSnap.hasChild("matches_won") ? guestSnap.child("matches_won").getValue(Integer.class) : 0;
-                int gWpmSum = guestSnap.hasChild("total_wpm_sum") ? guestSnap.child("total_wpm_sum").getValue(Integer.class) : 0;
+                int totalMatches = getIntValue(snapshot, "total_matches");
+                int multiplayerMatches = getIntValue(snapshot, "multiplayer_matches");
+                int matchesWon = getIntValue(snapshot, "matches_won");
+                int totalWpmSum = getIntValue(snapshot, "total_wpm_sum");
+                int highestWpm = getIntValue(snapshot, "highest_wpm");
 
-                googleRef.addListenerForSingleValueEvent(new ValueEventListener() {
+                googleRef.runTransaction(new Transaction.Handler() {
+
+                    @NonNull
                     @Override
-                    public void onDataChange(@NonNull DataSnapshot googleSnap) {
-                        int cHighWpm = googleSnap.hasChild("highest_wpm") ? googleSnap.child("highest_wpm").getValue(Integer.class) : 0;
-                        int cTotalMatches = googleSnap.hasChild("total_matches") ? googleSnap.child("total_matches").getValue(Integer.class) : 0;
-                        int cMultiMatches = googleSnap.hasChild("multiplayer_matches") ? googleSnap.child("multiplayer_matches").getValue(Integer.class) : 0;
-                        int cWins = googleSnap.hasChild("matches_won") ? googleSnap.child("matches_won").getValue(Integer.class) : 0;
-                        int cWpmSum = googleSnap.hasChild("total_wpm_sum") ? googleSnap.child("total_wpm_sum").getValue(Integer.class) : 0;
+                    public Transaction.Result doTransaction(
+                            @NonNull MutableData currentData
+                    ) {
+                        MutableData marker = currentData
+                                .child("guest_migrations")
+                                .child(guestId)
+                                .child("stats");
 
-                        HashMap<String, Object> merged = new HashMap<>();
-                        merged.put("highest_wpm", Math.max(gHighWpm, cHighWpm));
-                        merged.put("total_matches", cTotalMatches + gTotalMatches);
-                        merged.put("multiplayer_matches", cMultiMatches + gMultiMatches);
-                        merged.put("matches_won", cWins + gWins);
-                        merged.put("total_wpm_sum", cWpmSum + gWpmSum);
+                        Boolean alreadyMigrated =
+                                marker.getValue(Boolean.class);
 
-                        googleRef.updateChildren(merged).addOnCompleteListener(task -> {
-                            if (onComplete != null) onComplete.run();
-                        });
+                        if (Boolean.TRUE.equals(alreadyMigrated)) {
+                            return Transaction.abort();
+                        }
+
+                        int currentTotalMatches =
+                                getMutableInt(currentData, "total_matches");
+
+                        int currentMultiplayerMatches =
+                                getMutableInt(currentData, "multiplayer_matches");
+
+                        int currentMatchesWon =
+                                getMutableInt(currentData, "matches_won");
+
+                        int currentTotalWpmSum =
+                                getMutableInt(currentData, "total_wpm_sum");
+
+                        int currentHighestWpm =
+                                getMutableInt(currentData, "highest_wpm");
+
+                        currentData.child("total_matches")
+                                .setValue(currentTotalMatches + totalMatches);
+
+                        currentData.child("multiplayer_matches")
+                                .setValue(currentMultiplayerMatches + multiplayerMatches);
+
+                        currentData.child("matches_won")
+                                .setValue(currentMatchesWon + matchesWon);
+
+                        currentData.child("total_wpm_sum")
+                                .setValue(currentTotalWpmSum + totalWpmSum);
+
+                        currentData.child("highest_wpm")
+                                .setValue(Math.max(currentHighestWpm, highestWpm));
+
+                        marker.setValue(true);
+
+                        return Transaction.success(currentData);
                     }
 
                     @Override
-                    public void onCancelled(@NonNull DatabaseError error) {
-                        if (onComplete != null) onComplete.run();
+                    public void onComplete(
+                            DatabaseError error,
+                            boolean committed,
+                            DataSnapshot currentData
+                    ) {
+                        if (error != null) {
+                            // Stop if Firebase reports an error.
+                            onComplete.run();
+                            return;
+                        }
+
+                        migrateGuestStatsAtIndex(
+                                guestIds,
+                                index + 1,
+                                googleUid,
+                                onComplete
+                        );
                     }
                 });
             }
 
             @Override
             public void onCancelled(@NonNull DatabaseError error) {
-                if (onComplete != null) onComplete.run();
+                migrateGuestStatsAtIndex(
+                        guestIds,
+                        index + 1,
+                        googleUid,
+                        onComplete
+                );
             }
         });
+    }
+
+
+    private static int getIntValue(DataSnapshot snapshot, String key) {
+        Integer value = snapshot.child(key).getValue(Integer.class);
+        return value == null ? 0 : value;
+    }
+
+
+    private static int getMutableInt(MutableData data, String key) {
+        Integer value = data.child(key).getValue(Integer.class);
+        return value == null ? 0 : value;
     }
 }

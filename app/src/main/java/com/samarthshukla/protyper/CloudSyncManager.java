@@ -1,3 +1,4 @@
+
 package com.samarthshukla.protyper;
 
 import android.content.Context;
@@ -30,61 +31,102 @@ public class CloudSyncManager {
 
     public static void pushToCloud(Context context) {
         FirebaseUser user = getCurrentUser();
-        if (user == null) return;
+        if (user == null || user.isAnonymous()) return;
 
         DatabaseReference userRef = FirebaseDatabase.getInstance()
                 .getReference("users")
                 .child(user.getUid());
 
         Map<String, Object> updates = new HashMap<>();
+
         if (user.getDisplayName() != null && !user.getDisplayName().isEmpty()) {
             updates.put("username", user.getDisplayName());
         }
+
         if (user.getEmail() != null) {
             updates.put("email", user.getEmail());
         }
+
         updates.put("history_json", HistoryManager.getRawHistoryJson(context));
         updates.put("last_updated", System.currentTimeMillis());
 
         userRef.updateChildren(updates);
     }
 
-    public static void syncOnLogin(Context context, SyncCallback callback) {
+    public static void syncOnLogin(
+            Context context,
+            boolean isNewGoogleAccount,
+            SyncCallback callback
+    ) {
         FirebaseUser user = getCurrentUser();
-        if (user == null) {
+
+        if (user == null || user.isAnonymous()) {
             callback.onSyncError("Not signed in");
             return;
         }
 
-        String guestId = XpManager.getGuestUserId(context);
         String googleUid = user.getUid();
 
-        StatsManager.migrateGuestStatsToGoogle(guestId, googleUid, () -> {
-            XpManager.migrateGuestXpToGoogle(context, () -> {
-                DatabaseReference userRef = FirebaseDatabase.getInstance()
-                        .getReference("users")
-                        .child(googleUid);
+        DatabaseReference userRef = FirebaseDatabase.getInstance()
+                .getReference("users")
+                .child(googleUid);
 
-                userRef.addListenerForSingleValueEvent(new ValueEventListener() {
-                    @Override
-                    public void onDataChange(@NonNull DataSnapshot snapshot) {
-                        boolean hasExistingData = snapshot.exists() && snapshot.hasChild("total_xp");
+        userRef.addListenerForSingleValueEvent(new ValueEventListener() {
 
-                        if (snapshot.hasChild("history_json")) {
-                            String cloudHistory = snapshot.child("history_json").getValue(String.class);
-                            HistoryManager.restoreHistoryJson(context, cloudHistory);
-                        }
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
 
-                        pushToCloud(context);
-                        callback.onSyncSuccess(hasExistingData);
+                boolean restoredCloudData =
+                        snapshot.hasChild("total_xp")
+                                || snapshot.hasChild("total_matches")
+                                || snapshot.hasChild("history_json");
+
+                Runnable restoreAndFinish = () -> {
+
+                    if (snapshot.hasChild("history_json")) {
+                        String cloudHistory =
+                                snapshot.child("history_json").getValue(String.class);
+
+                        HistoryManager.restoreHistoryJson(context, cloudHistory);
                     }
 
-                    @Override
-                    public void onCancelled(@NonNull DatabaseError error) {
-                        callback.onSyncError(error.getMessage());
-                    }
-                });
-            });
+                    pushToCloud(context);
+                    callback.onSyncSuccess(restoredCloudData);
+                };
+
+                // Existing Google account:
+                // Restore its own data. Never merge guest data.
+                if (!isNewGoogleAccount) {
+                    restoreAndFinish.run();
+                    return;
+                }
+
+                // New Google account:
+                // Transfer guest progress.
+                String[] guestIds = XpManager.getGuestUserIds(context);
+
+                StatsManager.migrateGuestStatsToGoogle(
+                        guestIds,
+                        googleUid,
+                        () -> XpManager.migrateGuestXpToGoogle(
+                                guestIds,
+                                googleUid,
+                                () -> {
+                                    HistoryManager.copyGuestHistoryToGoogle(
+                                            context,
+                                            guestIds
+                                    );
+
+                                    restoreAndFinish.run();
+                                }
+                        )
+                );
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {
+                callback.onSyncError(error.getMessage());
+            }
         });
     }
 }

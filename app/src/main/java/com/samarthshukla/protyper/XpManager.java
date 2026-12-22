@@ -14,6 +14,7 @@ import com.google.firebase.database.MutableData;
 import com.google.firebase.database.Transaction;
 import com.google.firebase.database.ValueEventListener;
 import java.util.UUID;
+import java.util.ArrayList;
 
 public class XpManager {
 
@@ -175,64 +176,205 @@ public class XpManager {
     // ==========================================
     public static String getGlobalUserId(Context context) {
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
-        if (user != null) {
+
+        SharedPreferences prefs = context.getSharedPreferences(
+                "AppPrefs", Context.MODE_PRIVATE
+        );
+
+        // Google account
+        if (user != null && !user.isAnonymous()) {
             return user.getUid();
         }
+
+        // Guest account: retain the same guest ID across sign-outs
+        String guestId = prefs.getString("guest_id", null);
+
+        if (guestId != null && !guestId.isEmpty()) {
+            return guestId;
+        }
+
+        // First anonymous session
+        if (user != null && user.isAnonymous()) {
+            guestId = user.getUid();
+
+            prefs.edit()
+                    .putString("guest_id", guestId)
+                    .apply();
+
+            return guestId;
+        }
+
         return getGuestUserId(context);
     }
 
+
     public static String getGuestUserId(Context context) {
-        SharedPreferences prefs = context.getSharedPreferences("AppPrefs", Context.MODE_PRIVATE);
+        SharedPreferences prefs = context.getSharedPreferences(
+                "AppPrefs", Context.MODE_PRIVATE
+        );
+
         String userId = prefs.getString("global_user_id", null);
 
         if (userId == null) {
-            userId = "PLAYER_" + UUID.randomUUID().toString().replace("-", "").substring(0, 15);
-            prefs.edit().putString("global_user_id", userId).apply();
+            userId = "PLAYER_" +
+                    UUID.randomUUID().toString()
+                            .replace("-", "")
+                            .substring(0, 15);
+
+            prefs.edit()
+                    .putString("global_user_id", userId)
+                    .apply();
         }
+
         return userId;
     }
 
-    /**
-     * Transfers any XP earned while playing as a local Guest (PLAYER_xxx)
-     * into the signed-in Google UID node, then zeroes out the guest node so it
-     * cannot be claimed twice.
-     */
-    public static void migrateGuestXpToGoogle(Context context, @Nullable Runnable onComplete) {
-        FirebaseUser googleUser = FirebaseAuth.getInstance().getCurrentUser();
-        if (googleUser == null) {
-            if (onComplete != null) onComplete.run();
+
+    public static String[] getGuestUserIds(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(
+                "AppPrefs", Context.MODE_PRIVATE
+        );
+
+        ArrayList<String> guestIds = new ArrayList<>();
+
+        String savedGuestId = prefs.getString("guest_id", null);
+        String legacyGuestId = getGuestUserId(context);
+
+        if (savedGuestId != null && !savedGuestId.isEmpty()
+                && !guestIds.contains(savedGuestId)) {
+            guestIds.add(savedGuestId);
+        }
+
+        if (legacyGuestId != null && !guestIds.contains(legacyGuestId)) {
+            guestIds.add(legacyGuestId);
+        }
+
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+
+        if (user != null && user.isAnonymous()
+                && !guestIds.contains(user.getUid())) {
+            guestIds.add(user.getUid());
+        }
+
+        return guestIds.toArray(new String[0]);
+    }
+
+
+    public static void migrateGuestXpToGoogle(
+            String[] guestIds,
+            String googleUid,
+            Runnable onComplete
+    ) {
+        migrateGuestXpAtIndex(guestIds, 0, googleUid, onComplete);
+    }
+
+
+    private static void migrateGuestXpAtIndex(
+            String[] guestIds,
+            int index,
+            String googleUid,
+            Runnable onComplete
+    ) {
+        if (index >= guestIds.length) {
+            onComplete.run();
             return;
         }
 
-        SharedPreferences prefs = context.getSharedPreferences("AppPrefs", Context.MODE_PRIVATE);
-        String guestId = prefs.getString("global_user_id", null);
-        String googleUid = googleUser.getUid();
+        String guestId = guestIds[index];
 
-        if (guestId == null || guestId.equals(googleUid)) {
-            if (onComplete != null) onComplete.run();
-            return;
-        }
+        DatabaseReference guestRef = FirebaseDatabase.getInstance()
+                .getReference("users")
+                .child(guestId);
 
-        DatabaseReference rootRef = FirebaseDatabase.getInstance().getReference("users");
-        DatabaseReference guestRef = rootRef.child(guestId);
+        DatabaseReference googleRef = FirebaseDatabase.getInstance()
+                .getReference("users")
+                .child(googleUid);
 
-        guestRef.addListenerForSingleValueEvent(new ValueEventListener() {
-            @Override
-            public void onDataChange(@NonNull DataSnapshot snapshot) {
-                Integer guestXp = snapshot.child("total_xp").getValue(Integer.class);
-                if (guestXp != null && guestXp > 0) {
-                    // Add guest XP into the Google account safely via transaction
-                    saveXpToFirebase(googleUid, guestXp);
-                    // Remove old guest node so XP isn't duplicated
-                    guestRef.removeValue();
-                }
-                if (onComplete != null) onComplete.run();
-            }
+        guestRef.child("total_xp")
+                .addListenerForSingleValueEvent(new ValueEventListener() {
 
-            @Override
-            public void onCancelled(@NonNull DatabaseError error) {
-                if (onComplete != null) onComplete.run();
-            }
-        });
+                    @Override
+                    public void onDataChange(@NonNull DataSnapshot snapshot) {
+
+                        Integer guestXpValue = snapshot.getValue(Integer.class);
+                        int guestXp = guestXpValue == null ? 0 : guestXpValue;
+
+                        googleRef.runTransaction(new Transaction.Handler() {
+
+                            @NonNull
+                            @Override
+                            public Transaction.Result doTransaction(
+                                    @NonNull MutableData currentData
+                            ) {
+                                MutableData migrationMarker = currentData
+                                        .child("guest_migrations")
+                                        .child(guestId)
+                                        .child("xp");
+
+                                Boolean alreadyMigrated =
+                                        migrationMarker.getValue(Boolean.class);
+
+                                if (Boolean.TRUE.equals(alreadyMigrated)) {
+                                    return Transaction.abort();
+                                }
+
+                                Integer currentXpValue =
+                                        currentData.child("total_xp")
+                                                .getValue(Integer.class);
+
+                                int currentXp = currentXpValue == null
+                                        ? 0 : currentXpValue;
+
+                                int newTotalXp = currentXp + guestXp;
+
+                                int newLevel = 1;
+
+                                while (newTotalXp >= getXpRequiredForNextLevel(newLevel)) {
+                                    newLevel++;
+                                }
+
+                                currentData.child("total_xp").setValue(newTotalXp);
+                                currentData.child("level").setValue(newLevel);
+                                currentData.child("current_title").setValue(getTitleForLevel(newLevel));
+                                currentData.child("guest_migrations")
+                                        .child(guestId)
+                                        .child("xp")
+                                        .setValue(true);
+
+                                return Transaction.success(currentData);
+                            }
+
+                            @Override
+                            public void onComplete(
+                                    DatabaseError error,
+                                    boolean committed,
+                                    DataSnapshot currentData
+                            ) {
+                                if (error != null) {
+                                    // Stop if Firebase reports an error.
+                                    onComplete.run();
+                                    return;
+                                }
+
+                                migrateGuestXpAtIndex(
+                                        guestIds,
+                                        index + 1,
+                                        googleUid,
+                                        onComplete
+                                );
+                            }
+                        });
+                    }
+
+                    @Override
+                    public void onCancelled(@NonNull DatabaseError error) {
+                        migrateGuestXpAtIndex(
+                                guestIds,
+                                index + 1,
+                                googleUid,
+                                onComplete
+                        );
+                    }
+                });
     }
 }

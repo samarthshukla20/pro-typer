@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
@@ -105,15 +106,23 @@ public class MainActivity extends AppCompatActivity {
         FirebaseUser currentUser = mAuth.getCurrentUser();
 
         if (currentUser == null) {
+
             mAuth.signInAnonymously().addOnCompleteListener(this, task -> {
+
                 if (task.isSuccessful() && mAuth.getCurrentUser() != null) {
+
                     String realFirebaseId = mAuth.getCurrentUser().getUid();
-                    getSharedPreferences("AppPrefs", MODE_PRIVATE)
-                            .edit()
-                            .putString("guest_id", realFirebaseId)
-                            .apply();
-                } else {
-                    android.util.Log.e("Auth", "Silent login failed", task.getException());
+
+                    SharedPreferences prefs = getSharedPreferences(
+                            "AppPrefs", MODE_PRIVATE
+                    );
+
+                    // Save the guest ID only if one doesn't already exist.
+                    if (!prefs.contains("guest_id")) {
+                        prefs.edit()
+                                .putString("guest_id", realFirebaseId)
+                                .apply();
+                    }
                 }
             });
         }
