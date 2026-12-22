@@ -14,6 +14,11 @@ import java.util.HashMap;
 
 public class StatsManager {
 
+    public interface MigrationCallback {
+        void onSuccess();
+        void onError(String message);
+    }
+
     // 1. MULTIPLAYER ENGINE (Tracks Wins, Matches, and Speeds)
     public static void saveMultiplayerStats(String userId, int currentWpm, boolean isWin) {
         if (userId == null || userId.isEmpty()) return;
@@ -77,24 +82,25 @@ public class StatsManager {
         });
     }
 
-    // 3. GUEST-TO-GOOGLE STATS MERGE
+
+    // 3. GUEST-TO-GOOGLE STATS MIGRATION
+
     public static void migrateGuestStatsToGoogle(
             String[] guestIds,
             String googleUid,
-            Runnable onComplete
+            MigrationCallback callback
     ) {
-        migrateGuestStatsAtIndex(guestIds, 0, googleUid, onComplete);
+        migrateGuestStatsAtIndex(guestIds, 0, googleUid, callback);
     }
-
 
     private static void migrateGuestStatsAtIndex(
             String[] guestIds,
             int index,
             String googleUid,
-            Runnable onComplete
+            MigrationCallback callback
     ) {
         if (index >= guestIds.length) {
-            onComplete.run();
+            callback.onSuccess();
             return;
         }
 
@@ -108,7 +114,7 @@ public class StatsManager {
                 .getReference("users")
                 .child(googleUid);
 
-        guestRef.addListenerForSingleValueEvent(new com.google.firebase.database.ValueEventListener() {
+        guestRef.addListenerForSingleValueEvent(new ValueEventListener() {
 
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
@@ -180,16 +186,17 @@ public class StatsManager {
                             DataSnapshot currentData
                     ) {
                         if (error != null) {
-                            // Stop if Firebase reports an error.
-                            onComplete.run();
+                            callback.onError(error.getMessage());
                             return;
                         }
 
+                        // committed=false without an error means the
+                        // migration marker already existed.
                         migrateGuestStatsAtIndex(
                                 guestIds,
                                 index + 1,
                                 googleUid,
-                                onComplete
+                                callback
                         );
                     }
                 });
@@ -197,22 +204,15 @@ public class StatsManager {
 
             @Override
             public void onCancelled(@NonNull DatabaseError error) {
-                migrateGuestStatsAtIndex(
-                        guestIds,
-                        index + 1,
-                        googleUid,
-                        onComplete
-                );
+                callback.onError(error.getMessage());
             }
         });
     }
-
 
     private static int getIntValue(DataSnapshot snapshot, String key) {
         Integer value = snapshot.child(key).getValue(Integer.class);
         return value == null ? 0 : value;
     }
-
 
     private static int getMutableInt(MutableData data, String key) {
         Integer value = data.child(key).getValue(Integer.class);

@@ -68,29 +68,65 @@ public class GoogleAuthHelper {
         );
     }
 
-    private static void exchangeTokenWithFirebase(Activity activity, String idToken, AuthCallback callback) {
-        AuthCredential credential = GoogleAuthProvider.getCredential(idToken, null);
-        FirebaseAuth.getInstance().signInWithCredential(credential)
+
+    private static void exchangeTokenWithFirebase(
+            Activity activity,
+            String idToken,
+            AuthCallback callback
+    ) {
+        AuthCredential credential =
+                GoogleAuthProvider.getCredential(idToken, null);
+
+        FirebaseAuth.getInstance()
+                .signInWithCredential(credential)
                 .addOnCompleteListener(activity, task -> {
                     if (task.isSuccessful()) {
-                        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
-                        boolean isNewGoogleAccount = task.getResult() != null
-                                && task.getResult().getAdditionalUserInfo() != null
-                                && task.getResult().getAdditionalUserInfo().isNewUser();
 
-                        CloudSyncManager.syncOnLogin(activity, isNewGoogleAccount, new CloudSyncManager.SyncCallback() {
-                            @Override
-                            public void onSyncSuccess(boolean restoredFromCloud) {
-                                callback.onSuccess(user, restoredFromCloud);
-                            }
+                        FirebaseUser user =
+                                FirebaseAuth.getInstance().getCurrentUser();
 
-                            @Override
-                            public void onSyncError(String message) {
-                                callback.onSuccess(user, false);
-                            }
-                        });
+                        if (user == null) {
+                            callback.onFailure(
+                                    "Firebase user not found after sign-in."
+                            );
+                            return;
+                        }
+
+                        boolean isNewGoogleAccount =
+                                task.getResult() != null
+                                        && task.getResult().getAdditionalUserInfo() != null
+                                        && task.getResult().getAdditionalUserInfo().isNewUser();
+
+                        CloudSyncManager.syncOnLogin(
+                                activity,
+                                isNewGoogleAccount,
+                                new CloudSyncManager.SyncCallback() {
+
+                                    @Override
+                                    public void onSyncSuccess(
+                                            boolean restoredFromCloud
+                                    ) {
+                                        callback.onSuccess(
+                                                user,
+                                                restoredFromCloud
+                                        );
+                                    }
+
+                                    @Override
+                                    public void onSyncError(String message) {
+                                        callback.onFailure(
+                                                "Cloud sync failed: " + message
+                                        );
+                                    }
+                                }
+                        );
+
                     } else {
-                        String err = task.getException() != null ? task.getException().getMessage() : "Firebase auth failed";
+
+                        String err = task.getException() != null
+                                ? task.getException().getMessage()
+                                : "Firebase authentication failed.";
+
                         callback.onFailure(err);
                     }
                 });

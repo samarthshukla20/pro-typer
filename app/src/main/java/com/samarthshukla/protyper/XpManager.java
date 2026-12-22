@@ -18,6 +18,11 @@ import java.util.ArrayList;
 
 public class XpManager {
 
+    public interface MigrationCallback {
+        void onSuccess();
+        void onError(String message);
+    }
+
     // ==========================================
     // 1. SINGLE PLAYER MODE
     // ==========================================
@@ -260,23 +265,23 @@ public class XpManager {
     }
 
 
+
     public static void migrateGuestXpToGoogle(
             String[] guestIds,
             String googleUid,
-            Runnable onComplete
+            MigrationCallback callback
     ) {
-        migrateGuestXpAtIndex(guestIds, 0, googleUid, onComplete);
+        migrateGuestXpAtIndex(guestIds, 0, googleUid, callback);
     }
-
 
     private static void migrateGuestXpAtIndex(
             String[] guestIds,
             int index,
             String googleUid,
-            Runnable onComplete
+            MigrationCallback callback
     ) {
         if (index >= guestIds.length) {
-            onComplete.run();
+            callback.onSuccess();
             return;
         }
 
@@ -306,13 +311,13 @@ public class XpManager {
                             public Transaction.Result doTransaction(
                                     @NonNull MutableData currentData
                             ) {
-                                MutableData migrationMarker = currentData
+                                MutableData marker = currentData
                                         .child("guest_migrations")
                                         .child(guestId)
                                         .child("xp");
 
                                 Boolean alreadyMigrated =
-                                        migrationMarker.getValue(Boolean.class);
+                                        marker.getValue(Boolean.class);
 
                                 if (Boolean.TRUE.equals(alreadyMigrated)) {
                                     return Transaction.abort();
@@ -329,13 +334,20 @@ public class XpManager {
 
                                 int newLevel = 1;
 
-                                while (newTotalXp >= getXpRequiredForNextLevel(newLevel)) {
+                                while (newTotalXp >=
+                                        getXpRequiredForNextLevel(newLevel)) {
                                     newLevel++;
                                 }
 
-                                currentData.child("total_xp").setValue(newTotalXp);
-                                currentData.child("level").setValue(newLevel);
-                                currentData.child("current_title").setValue(getTitleForLevel(newLevel));
+                                currentData.child("total_xp")
+                                        .setValue(newTotalXp);
+
+                                currentData.child("level")
+                                        .setValue(newLevel);
+
+                                currentData.child("current_title")
+                                        .setValue(getTitleForLevel(newLevel));
+
                                 currentData.child("guest_migrations")
                                         .child(guestId)
                                         .child("xp")
@@ -351,8 +363,7 @@ public class XpManager {
                                     DataSnapshot currentData
                             ) {
                                 if (error != null) {
-                                    // Stop if Firebase reports an error.
-                                    onComplete.run();
+                                    callback.onError(error.getMessage());
                                     return;
                                 }
 
@@ -360,7 +371,7 @@ public class XpManager {
                                         guestIds,
                                         index + 1,
                                         googleUid,
-                                        onComplete
+                                        callback
                                 );
                             }
                         });
@@ -368,12 +379,7 @@ public class XpManager {
 
                     @Override
                     public void onCancelled(@NonNull DatabaseError error) {
-                        migrateGuestXpAtIndex(
-                                guestIds,
-                                index + 1,
-                                googleUid,
-                                onComplete
-                        );
+                        callback.onError(error.getMessage());
                     }
                 });
     }

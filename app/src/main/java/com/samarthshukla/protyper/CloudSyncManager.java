@@ -1,8 +1,9 @@
-
 package com.samarthshukla.protyper;
 
 import android.content.Context;
+
 import androidx.annotation.NonNull;
+
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.database.DataSnapshot;
@@ -10,6 +11,7 @@ import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
+
 import java.util.HashMap;
 import java.util.Map;
 
@@ -30,7 +32,9 @@ public class CloudSyncManager {
     }
 
     public static void pushToCloud(Context context) {
+
         FirebaseUser user = getCurrentUser();
+
         if (user == null || user.isAnonymous()) return;
 
         DatabaseReference userRef = FirebaseDatabase.getInstance()
@@ -39,7 +43,8 @@ public class CloudSyncManager {
 
         Map<String, Object> updates = new HashMap<>();
 
-        if (user.getDisplayName() != null && !user.getDisplayName().isEmpty()) {
+        if (user.getDisplayName() != null &&
+                !user.getDisplayName().isEmpty()) {
             updates.put("username", user.getDisplayName());
         }
 
@@ -47,7 +52,9 @@ public class CloudSyncManager {
             updates.put("email", user.getEmail());
         }
 
-        updates.put("history_json", HistoryManager.getRawHistoryJson(context));
+        updates.put("history_json",
+                HistoryManager.getRawHistoryJson(context));
+
         updates.put("last_updated", System.currentTimeMillis());
 
         userRef.updateChildren(updates);
@@ -58,6 +65,7 @@ public class CloudSyncManager {
             boolean isNewGoogleAccount,
             SyncCallback callback
     ) {
+
         FirebaseUser user = getCurrentUser();
 
         if (user == null || user.isAnonymous()) {
@@ -84,42 +92,72 @@ public class CloudSyncManager {
                 Runnable restoreAndFinish = () -> {
 
                     if (snapshot.hasChild("history_json")) {
-                        String cloudHistory =
-                                snapshot.child("history_json").getValue(String.class);
 
-                        HistoryManager.restoreHistoryJson(context, cloudHistory);
+                        String cloudHistory =
+                                snapshot.child("history_json")
+                                        .getValue(String.class);
+
+                        HistoryManager.restoreHistoryJson(
+                                context,
+                                cloudHistory
+                        );
                     }
 
                     pushToCloud(context);
+
                     callback.onSyncSuccess(restoredCloudData);
                 };
 
-                // Existing Google account:
-                // Restore its own data. Never merge guest data.
+                // Existing Google account: restore only its own data.
                 if (!isNewGoogleAccount) {
                     restoreAndFinish.run();
                     return;
                 }
 
-                // New Google account:
-                // Transfer guest progress.
+                // New Google account: migrate guest data.
                 String[] guestIds = XpManager.getGuestUserIds(context);
 
                 StatsManager.migrateGuestStatsToGoogle(
                         guestIds,
                         googleUid,
-                        () -> XpManager.migrateGuestXpToGoogle(
-                                guestIds,
-                                googleUid,
-                                () -> {
-                                    HistoryManager.copyGuestHistoryToGoogle(
-                                            context,
-                                            guestIds
-                                    );
+                        new StatsManager.MigrationCallback() {
 
-                                    restoreAndFinish.run();
-                                }
-                        )
+                            @Override
+                            public void onSuccess() {
+
+                                XpManager.migrateGuestXpToGoogle(
+                                        guestIds,
+                                        googleUid,
+                                        new XpManager.MigrationCallback() {
+
+                                            @Override
+                                            public void onSuccess() {
+
+                                                HistoryManager.copyGuestHistoryToGoogle(
+                                                        context,
+                                                        guestIds
+                                                );
+
+                                                restoreAndFinish.run();
+                                            }
+
+                                            @Override
+                                            public void onError(String message) {
+                                                callback.onSyncError(
+                                                        "XP migration failed: " + message
+                                                );
+                                            }
+                                        }
+                                );
+                            }
+
+                            @Override
+                            public void onError(String message) {
+                                callback.onSyncError(
+                                        "Stats migration failed: " + message
+                                );
+                            }
+                        }
                 );
             }
 
