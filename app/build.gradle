@@ -79,17 +79,8 @@ dependencies {
     }
     implementation 'androidx.activity:activity:1.10.1'
 
-    // Import the Firebase BoM (Bill of Materials)
-    implementation platform('com.google.firebase:firebase-bom:32.7.0')
-
     // Explicitly forcing the patched version of reCAPTCHA to satisfy Google Play Console
     implementation 'com.google.android.recaptcha:recaptcha:18.4.0'
-
-    // Firebase Authentication for anonymous sign-in
-    implementation 'com.google.firebase:firebase-auth'
-
-    // Firebase Realtime Database for matchmaking and game state
-    implementation 'com.google.firebase:firebase-database'
 
     // (Optional but highly recommended) Firebase Analytics
     // You already have this, but make sure it's here
@@ -98,4 +89,13 @@ dependencies {
     // Firebase config for deciding priority of an update.
     implementation("com.google.firebase:firebase-config")
 
+    // Firebase BoM & Auth + Realtime Database
+    implementation platform('com.google.firebase:firebase-bom:35.2.0')
+    implementation 'com.google.firebase:firebase-auth'
+    implementation 'com.google.firebase:firebase-database'
+
+    // Credential Manager for modern Google Sign-In
+    implementation 'androidx.credentials:credentials:1.5.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.5.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
 }

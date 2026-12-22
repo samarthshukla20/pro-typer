@@ -15,6 +15,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "301158461087-s2qendslhn5b1ltg2717ml5gfiitg1du.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.samarthshukla.protyper",
+            "certificate_hash": "c7ef95e01d109c7e63c0d099aca540b448bb3085"
+          }
+        },
+        {
           "client_id": "301158461087-j2m1rf18899pm9re67giavu857vlvaet.apps.googleusercontent.com",
           "client_type": 3
         }

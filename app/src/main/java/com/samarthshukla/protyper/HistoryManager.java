@@ -17,7 +17,6 @@ public class HistoryManager {
     private static final int MAX_HISTORY_SIZE = 20;
     private static final Gson gson = new Gson();
 
-    // Retrieve the saved list of histories (or an empty list if none)
     public static List<GameHistory> getHistory(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         String json = prefs.getString(KEY_HISTORY_LIST, "");
@@ -28,7 +27,6 @@ public class HistoryManager {
         return new ArrayList<>();
     }
 
-    // Save the entire history list to SharedPreferences
     public static void saveHistory(Context context, List<GameHistory> historyList) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         SharedPreferences.Editor editor = prefs.edit();
@@ -37,32 +35,45 @@ public class HistoryManager {
         editor.apply();
     }
 
-    // Add a new history record with timestamp
     public static void addHistory(Context context, GameHistory newHistory) {
         List<GameHistory> historyList = getHistory(context);
 
-        // Set timestamp if not already set
         if (newHistory.getDateTime() == null) {
             newHistory.setDateTime(getCurrentTimestamp());
         }
 
-        historyList.add(0, newHistory); // Add new entry at the top
+        historyList.add(0, newHistory);
 
-        // Keep history size within the limit
         if (historyList.size() > MAX_HISTORY_SIZE) {
             historyList.remove(historyList.size() - 1);
         }
 
         saveHistory(context, historyList);
+
+        // Auto-sync history & profile metadata to Firebase if signed in
+        CloudSyncManager.pushToCloud(context);
     }
 
-    // Delete all history records
     public static void clearHistory(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         prefs.edit().remove(KEY_HISTORY_LIST).apply();
+        CloudSyncManager.pushToCloud(context);
     }
 
-    // Get the current date and time
+    public static String getRawHistoryJson(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        return prefs.getString(KEY_HISTORY_LIST, "[]");
+    }
+
+    public static void restoreHistoryJson(Context context, String cloudJson) {
+        if (cloudJson == null || cloudJson.isEmpty() || cloudJson.equals("[]")) return;
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        String localJson = prefs.getString(KEY_HISTORY_LIST, "");
+        if (localJson.isEmpty() || localJson.equals("[]")) {
+            prefs.edit().putString(KEY_HISTORY_LIST, cloudJson).apply();
+        }
+    }
+
     private static String getCurrentTimestamp() {
         SimpleDateFormat sdf = new SimpleDateFormat("dd-MMM-yyyy hh:mm a", Locale.getDefault());
         return sdf.format(new Date());

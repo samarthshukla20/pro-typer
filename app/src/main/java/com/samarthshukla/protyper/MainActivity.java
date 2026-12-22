@@ -88,6 +88,10 @@ public class MainActivity extends AppCompatActivity {
     // --- NEW: APP UPDATE VARIABLES ---
     private AppUpdateManager appUpdateManager;
     private static final int UPDATE_REQUEST_CODE = 100;
+
+    private boolean isProfileTabActive = false;
+    private com.google.android.material.button.MaterialButton btnTopGoogleLogin;
+    private com.google.firebase.auth.FirebaseAuth.AuthStateListener authStateListener;
     // ----------------------------------
 
     // --- THE DIRECT NOTIFICATION LAUNCHER ---
@@ -269,7 +273,52 @@ public class MainActivity extends AppCompatActivity {
             });
         });
     }
-    // ==========================================
+
+    private void setupTopLoginButton() {
+        btnTopGoogleLogin = findViewById(R.id.btnTopGoogleLogin);
+        if (btnTopGoogleLogin == null) return;
+
+        applySquishAnimation(btnTopGoogleLogin);
+        updateTopLoginVisibility();
+
+        // Automatically hide/show whenever auth state changes anywhere in the app
+        authStateListener = firebaseAuth -> updateTopLoginVisibility();
+
+        btnTopGoogleLogin.setOnClickListener(v -> {
+            btnTopGoogleLogin.setEnabled(false);
+            btnTopGoogleLogin.setText("Signing in...");
+
+            GoogleAuthHelper.signInWithGoogle(this, new GoogleAuthHelper.AuthCallback() {
+                @Override
+                public void onSuccess(com.google.firebase.auth.FirebaseUser user, boolean restoredCloudData) {
+                    btnTopGoogleLogin.setEnabled(true);
+                    btnTopGoogleLogin.setText("Sync / Login");
+                    updateTopLoginVisibility();
+
+                    String msg = restoredCloudData
+                            ? "Welcome back! Progress restored from cloud."
+                            : "Synced with Google! Your progress is backed up.";
+                    android.widget.Toast.makeText(MainActivity.this, msg, android.widget.Toast.LENGTH_LONG).show();
+                }
+
+                @Override
+                public void onFailure(String errorMessage) {
+                    btnTopGoogleLogin.setEnabled(true);
+                    btnTopGoogleLogin.setText("Sync / Login");
+                    android.widget.Toast.makeText(MainActivity.this, "Login cancelled or failed", android.widget.Toast.LENGTH_SHORT).show();
+                }
+            });
+        });
+    }
+
+    public void updateTopLoginVisibility() {
+        if (btnTopGoogleLogin == null) return;
+        if (CloudSyncManager.isSignedIn() || isProfileTabActive) {
+            btnTopGoogleLogin.setVisibility(View.GONE);
+        } else {
+            btnTopGoogleLogin.setVisibility(View.VISIBLE);
+        }
+    }
 
     @Override
     protected void onNewIntent(Intent intent) {
@@ -933,5 +982,22 @@ public class MainActivity extends AppCompatActivity {
         Intent intent = new Intent(MainActivity.this, MainActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
         startActivity(intent); finish();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (authStateListener != null) {
+            com.google.firebase.auth.FirebaseAuth.getInstance().addAuthStateListener(authStateListener);
+        }
+        updateTopLoginVisibility();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (authStateListener != null) {
+            com.google.firebase.auth.FirebaseAuth.getInstance().removeAuthStateListener(authStateListener);
+        }
     }
 }

@@ -1,20 +1,25 @@
 package com.samarthshukla.protyper;
 
+import android.content.Context;
+import android.content.SharedPreferences;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.MutableData;
 import com.google.firebase.database.Transaction;
+import com.google.firebase.database.ValueEventListener;
+import java.util.UUID;
 
 public class XpManager {
 
     // ==========================================
     // 1. SINGLE PLAYER MODE
     // ==========================================
-    // difficultyMode: 1 = Easy, 2 = Medium, 3 = Hard
     public static int calculateSinglePlayerXp(int difficultyMode, int correctWords) {
         int xpPerWord = 0;
         if (difficultyMode == 1) xpPerWord = 1;
@@ -27,7 +32,6 @@ public class XpManager {
     // ==========================================
     // 2. PARAGRAPH MODE
     // ==========================================
-
     public static int getParagraphBaseXp(int wpm, int accuracy) {
         return (int) ((wpm * (float) accuracy) / 100f);
     }
@@ -46,7 +50,6 @@ public class XpManager {
         return 0;
     }
 
-    // Keep the main method for simple totals if ever needed elsewhere
     public static int calculateParagraphXp(int wpm, int accuracy, boolean isCompleted) {
         return getParagraphBaseXp(wpm, accuracy)
                 + getParagraphCompletionBonus(isCompleted)
@@ -56,7 +59,6 @@ public class XpManager {
     // ==========================================
     // 3. MULTIPLAYER MODE
     // ==========================================
-
     public static int getMultiplayerBaseXp(int wpm, int accuracy) {
         return (int) ((wpm * (float) accuracy) / 100f);
     }
@@ -65,7 +67,7 @@ public class XpManager {
         String safeResult = result != null ? result.toLowerCase() : "lose";
         if (safeResult.equals("win")) return 75;
         if (safeResult.equals("draw")) return 30;
-        return 0; // "lose" gives 0
+        return 0;
     }
 
     public static int getMultiplayerMilestoneBonus(int accuracy, String result) {
@@ -78,7 +80,6 @@ public class XpManager {
         return 0;
     }
 
-    // Keep the main method for simple totals if ever needed
     public static int calculateMultiplayerXp(int wpm, int accuracy, String result) {
         return getMultiplayerBaseXp(wpm, accuracy)
                 + getMultiplayerResultBonus(result)
@@ -95,36 +96,25 @@ public class XpManager {
     // ==========================================
     // 5. PROGRESSION MATH (LEVELS & TITLES)
     // ==========================================
-
-    // Calculates how much total cumulative XP is required to reach the NEXT level.
     public static int getXpRequiredForNextLevel(int currentLevel) {
         int totalXp = 0;
 
-        // Tier 1: Levels 1 to 10 (500 XP per level)
         if (currentLevel >= 1) {
             int levelsInTier = Math.min(currentLevel, 10);
             totalXp += levelsInTier * 500;
         }
-
-        // Tier 2: Levels 11 to 20 (1000 XP per level)
         if (currentLevel > 10) {
             int levelsInTier = Math.min(currentLevel - 10, 10);
             totalXp += levelsInTier * 1000;
         }
-
-        // Tier 3: Levels 21 to 30 (1500 XP per level)
         if (currentLevel > 20) {
             int levelsInTier = Math.min(currentLevel - 20, 10);
             totalXp += levelsInTier * 1500;
         }
-
-        // Tier 4: Levels 31 to 40 (2000 XP per level)
         if (currentLevel > 30) {
             int levelsInTier = Math.min(currentLevel - 30, 10);
             totalXp += levelsInTier * 2000;
         }
-
-        // Tier 5: Levels 41+ (2500 XP per level)
         if (currentLevel > 40) {
             int levelsInTier = currentLevel - 40;
             totalXp += levelsInTier * 2500;
@@ -134,18 +124,12 @@ public class XpManager {
     }
 
     public static String getTitleForLevel(int level) {
-        if (level >= 1 && level <= 10) {
-            return "Keystroke";
-        } else if (level >= 11 && level <= 20) {
-            return "Sprinter";
-        } else if (level >= 21 && level <= 30) {
-            return "Velocity";
-        } else if (level >= 31 && level <= 40) {
-            return "Supersonic";
-        } else if (level >= 41) {
-            return "Lightspeed";
-        }
-        return "Keystroke"; // Fallback safety
+        if (level >= 1 && level <= 10) return "Keystroke";
+        else if (level >= 11 && level <= 20) return "Sprinter";
+        else if (level >= 21 && level <= 30) return "Velocity";
+        else if (level >= 31 && level <= 40) return "Supersonic";
+        else if (level >= 41) return "Lightspeed";
+        return "Keystroke";
     }
 
     // ==========================================
@@ -182,31 +166,73 @@ public class XpManager {
             }
 
             @Override
-            public void onComplete(@Nullable DatabaseError error, boolean committed, @Nullable DataSnapshot currentData) {
-                // Background save complete!
-            }
+            public void onComplete(@Nullable DatabaseError error, boolean committed, @Nullable DataSnapshot currentData) {}
         });
     }
 
     // ==========================================
-    // 7. GLOBAL PLAYER ID (UNIFIED IDENTITY FIX)
+    // 7. GLOBAL PLAYER ID & GUEST-TO-GOOGLE MERGE
     // ==========================================
-    public static String getGlobalUserId(android.content.Context context) {
-        // 1. FIRST PRIORITY: Check if they are logged in via Firebase Auth
-        if (com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser() != null) {
-            return com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser().getUid();
+    public static String getGlobalUserId(Context context) {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user != null) {
+            return user.getUid();
         }
+        return getGuestUserId(context);
+    }
 
-        // 2. FALLBACK: If they are not logged in, use the local Guest ID
-        android.content.SharedPreferences prefs = context.getSharedPreferences("AppPrefs", android.content.Context.MODE_PRIVATE);
+    public static String getGuestUserId(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences("AppPrefs", Context.MODE_PRIVATE);
         String userId = prefs.getString("global_user_id", null);
 
-        // If this is their first time opening the app as a guest, generate an ID
         if (userId == null) {
-            userId = "PLAYER_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 15);
+            userId = "PLAYER_" + UUID.randomUUID().toString().replace("-", "").substring(0, 15);
             prefs.edit().putString("global_user_id", userId).apply();
         }
         return userId;
     }
 
+    /**
+     * Transfers any XP earned while playing as a local Guest (PLAYER_xxx)
+     * into the signed-in Google UID node, then zeroes out the guest node so it
+     * cannot be claimed twice.
+     */
+    public static void migrateGuestXpToGoogle(Context context, @Nullable Runnable onComplete) {
+        FirebaseUser googleUser = FirebaseAuth.getInstance().getCurrentUser();
+        if (googleUser == null) {
+            if (onComplete != null) onComplete.run();
+            return;
+        }
+
+        SharedPreferences prefs = context.getSharedPreferences("AppPrefs", Context.MODE_PRIVATE);
+        String guestId = prefs.getString("global_user_id", null);
+        String googleUid = googleUser.getUid();
+
+        if (guestId == null || guestId.equals(googleUid)) {
+            if (onComplete != null) onComplete.run();
+            return;
+        }
+
+        DatabaseReference rootRef = FirebaseDatabase.getInstance().getReference("users");
+        DatabaseReference guestRef = rootRef.child(guestId);
+
+        guestRef.addListenerForSingleValueEvent(new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                Integer guestXp = snapshot.child("total_xp").getValue(Integer.class);
+                if (guestXp != null && guestXp > 0) {
+                    // Add guest XP into the Google account safely via transaction
+                    saveXpToFirebase(googleUid, guestXp);
+                    // Remove old guest node so XP isn't duplicated
+                    guestRef.removeValue();
+                }
+                if (onComplete != null) onComplete.run();
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {
+                if (onComplete != null) onComplete.run();
+            }
+        });
+    }
 }

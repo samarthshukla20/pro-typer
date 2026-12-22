@@ -18,7 +18,7 @@ public class StatsManager {
         statsRef.addListenerForSingleValueEvent(new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
-                // Safely grab existing stats (or default to 0 if brand new player)
+                // Safely grab existing stats (or default to 0 if brand-new player)
                 int highestWpm = snapshot.hasChild("highest_wpm") ? snapshot.child("highest_wpm").getValue(Integer.class) : 0;
                 int totalMatches = snapshot.hasChild("total_matches") ? snapshot.child("total_matches").getValue(Integer.class) : 0;
                 int multiplayerMatches = snapshot.hasChild("multiplayer_matches") ? snapshot.child("multiplayer_matches").getValue(Integer.class) : 0;
@@ -70,6 +70,66 @@ public class StatsManager {
                 statsRef.updateChildren(updates);
             }
             @Override public void onCancelled(@NonNull DatabaseError error) {}
+        });
+    }
+
+    // 3. GUEST-TO-GOOGLE STATS MERGE
+    public static void migrateGuestStatsToGoogle(String guestId, String googleUid, Runnable onComplete) {
+        if (guestId == null || googleUid == null || guestId.equals(googleUid)) {
+            if (onComplete != null) onComplete.run();
+            return;
+        }
+
+        DatabaseReference rootRef = FirebaseDatabase.getInstance().getReference("users");
+        DatabaseReference guestRef = rootRef.child(guestId);
+        DatabaseReference googleRef = rootRef.child(googleUid);
+
+        guestRef.addListenerForSingleValueEvent(new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot guestSnap) {
+                if (!guestSnap.exists()) {
+                    if (onComplete != null) onComplete.run();
+                    return;
+                }
+
+                int gHighWpm = guestSnap.hasChild("highest_wpm") ? guestSnap.child("highest_wpm").getValue(Integer.class) : 0;
+                int gTotalMatches = guestSnap.hasChild("total_matches") ? guestSnap.child("total_matches").getValue(Integer.class) : 0;
+                int gMultiMatches = guestSnap.hasChild("multiplayer_matches") ? guestSnap.child("multiplayer_matches").getValue(Integer.class) : 0;
+                int gWins = guestSnap.hasChild("matches_won") ? guestSnap.child("matches_won").getValue(Integer.class) : 0;
+                int gWpmSum = guestSnap.hasChild("total_wpm_sum") ? guestSnap.child("total_wpm_sum").getValue(Integer.class) : 0;
+
+                googleRef.addListenerForSingleValueEvent(new ValueEventListener() {
+                    @Override
+                    public void onDataChange(@NonNull DataSnapshot googleSnap) {
+                        int cHighWpm = googleSnap.hasChild("highest_wpm") ? googleSnap.child("highest_wpm").getValue(Integer.class) : 0;
+                        int cTotalMatches = googleSnap.hasChild("total_matches") ? googleSnap.child("total_matches").getValue(Integer.class) : 0;
+                        int cMultiMatches = googleSnap.hasChild("multiplayer_matches") ? googleSnap.child("multiplayer_matches").getValue(Integer.class) : 0;
+                        int cWins = googleSnap.hasChild("matches_won") ? googleSnap.child("matches_won").getValue(Integer.class) : 0;
+                        int cWpmSum = googleSnap.hasChild("total_wpm_sum") ? googleSnap.child("total_wpm_sum").getValue(Integer.class) : 0;
+
+                        HashMap<String, Object> merged = new HashMap<>();
+                        merged.put("highest_wpm", Math.max(gHighWpm, cHighWpm));
+                        merged.put("total_matches", cTotalMatches + gTotalMatches);
+                        merged.put("multiplayer_matches", cMultiMatches + gMultiMatches);
+                        merged.put("matches_won", cWins + gWins);
+                        merged.put("total_wpm_sum", cWpmSum + gWpmSum);
+
+                        googleRef.updateChildren(merged).addOnCompleteListener(task -> {
+                            if (onComplete != null) onComplete.run();
+                        });
+                    }
+
+                    @Override
+                    public void onCancelled(@NonNull DatabaseError error) {
+                        if (onComplete != null) onComplete.run();
+                    }
+                });
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {
+                if (onComplete != null) onComplete.run();
+            }
         });
     }
 }
