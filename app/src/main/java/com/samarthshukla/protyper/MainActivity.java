@@ -24,37 +24,29 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 
 import com.google.android.gms.ads.AdRequest;
-import com.google.android.gms.ads.LoadAdError;
-import com.google.android.gms.ads.MobileAds;
 import com.google.android.gms.ads.FullScreenContentCallback;
+import com.google.android.gms.ads.LoadAdError;
 import com.google.android.gms.ads.interstitial.InterstitialAd;
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.firebase.analytics.FirebaseAnalytics;
-import com.samarthshukla.protyper.BuildConfig;
-import com.google.firebase.messaging.FirebaseMessaging;
-
-// --- NEW: FIREBASE AUTH IMPORTS ---
-import com.google.firebase.auth.FirebaseAuth;
-import com.google.firebase.auth.FirebaseUser;
-
-// --- NEW: GOOGLE PLAY IN-APP UPDATE IMPORTS ---
-import com.google.android.play.core.appupdate.AppUpdateInfo;
 import com.google.android.play.core.appupdate.AppUpdateManager;
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory;
 import com.google.android.play.core.install.model.AppUpdateType;
 import com.google.android.play.core.install.model.UpdateAvailability;
-// ----------------------------------------------
-
-// --- NEW: FIREBASE REMOTE CONFIG IMPORTS ---
+import com.google.firebase.analytics.FirebaseAnalytics;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig;
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings;
-// ----------------------------------------------
 
 public class MainActivity extends AppCompatActivity {
 
@@ -82,16 +74,15 @@ public class MainActivity extends AppCompatActivity {
     private Fragment activeFragment = homeFragment;
     private FragmentManager fragmentManager = getSupportFragmentManager();
 
-    // Track active tab for the 'Back' button
+    // Track active tab for the 'Back' button & top-left login button
     private String currentTab = "HOME";
 
     // --- NEW: APP UPDATE VARIABLES ---
     private AppUpdateManager appUpdateManager;
     private static final int UPDATE_REQUEST_CODE = 100;
 
-    private boolean isProfileTabActive = false;
-    private com.google.android.material.button.MaterialButton btnTopGoogleLogin;
-    private com.google.firebase.auth.FirebaseAuth.AuthStateListener authStateListener;
+    private MaterialButton btnTopGoogleLogin;
+    private FirebaseAuth.AuthStateListener authStateListener;
     // ----------------------------------
 
     // --- THE DIRECT NOTIFICATION LAUNCHER ---
@@ -114,16 +105,12 @@ public class MainActivity extends AppCompatActivity {
         FirebaseUser currentUser = mAuth.getCurrentUser();
 
         if (currentUser == null) {
-            // They have never opened the app before (or aren't logged in). Log them in silently!
             mAuth.signInAnonymously().addOnCompleteListener(this, task -> {
                 if (task.isSuccessful() && mAuth.getCurrentUser() != null) {
-                    // Success! They now have a real Firebase UID.
                     String realFirebaseId = mAuth.getCurrentUser().getUid();
-
-                    // Force SharedPreferences to use THIS real ID instead of the "PLAYER_abcd" fake one
                     getSharedPreferences("AppPrefs", MODE_PRIVATE)
                             .edit()
-                            .putString("guest_id", realFirebaseId) // Make sure this key matches XpManager!
+                            .putString("guest_id", realFirebaseId)
                             .apply();
                 } else {
                     android.util.Log.e("Auth", "Silent login failed", task.getException());
@@ -132,10 +119,7 @@ public class MainActivity extends AppCompatActivity {
         }
         // ==========================================
 
-        // --- TRIGGER GOOGLE PLAY UPDATE CHECK INSTANTLY ---
         checkForAppUpdate();
-        // --------------------------------------------------
-
         DictionaryManager.getInstance().loadDataAsync(this);
 
         mFirebaseAnalytics = FirebaseAnalytics.getInstance(this);
@@ -146,14 +130,13 @@ public class MainActivity extends AppCompatActivity {
 
         tvMainTitle = findViewById(R.id.tvMainTitle);
 
-        // --- NEW: INTERCEPT NOTIFICATION CLICKS (THE SWITCHBOARD) ---
-        String targetScreen = "HOME"; // Default fallback
+        // --- INTERCEPT NOTIFICATION CLICKS (THE SWITCHBOARD) ---
+        String targetScreen = "HOME";
 
         if (getIntent() != null && getIntent().getExtras() != null) {
             if (getIntent().hasExtra("open_target")) {
                 targetScreen = getIntent().getStringExtra("open_target");
 
-                // Route to external Activities immediately
                 if ("HISTORY".equalsIgnoreCase(targetScreen)) {
                     startActivity(new Intent(this, HistoryActivity.class));
                 } else if ("PARAGRAPH".equalsIgnoreCase(targetScreen)) {
@@ -173,8 +156,6 @@ public class MainActivity extends AppCompatActivity {
 
         // --- SMART FRAGMENT INITIALIZATION ---
         if (savedInstanceState == null) {
-
-            // Check if the notification wanted us to open the PROFILE tab directly
             if ("PROFILE".equalsIgnoreCase(targetScreen)) {
                 fragmentManager.beginTransaction().add(R.id.fragment_container, homeFragment, "HOME").hide(homeFragment).commit();
                 fragmentManager.beginTransaction().add(R.id.fragment_container, profileFragment, "PROFILE").commit();
@@ -182,7 +163,6 @@ public class MainActivity extends AppCompatActivity {
                 currentTab = "PROFILE";
                 tvMainTitle.setVisibility(View.GONE);
             } else {
-                // Default Home Tab startup
                 fragmentManager.beginTransaction().add(R.id.fragment_container, profileFragment, "PROFILE").hide(profileFragment).commit();
                 fragmentManager.beginTransaction().add(R.id.fragment_container, homeFragment, "HOME").commit();
                 activeFragment = homeFragment;
@@ -208,6 +188,7 @@ public class MainActivity extends AppCompatActivity {
         // ------------------------------------------
 
         setupBottomNavigation();
+        setupTopLoginButton();
         setupThemeAndBackground();
         startTypewriterAnimation();
 
@@ -225,41 +206,28 @@ public class MainActivity extends AppCompatActivity {
     private void checkForAppUpdate() {
         FirebaseRemoteConfig mFirebaseRemoteConfig = FirebaseRemoteConfig.getInstance();
         FirebaseRemoteConfigSettings configSettings = new FirebaseRemoteConfigSettings.Builder()
-                // NOTE: Set to 0 for instant testing while developing.
-                // Before launching to the Play Store, change 0 to 3600 (1 hour) to save battery/bandwidth!
                 .setMinimumFetchIntervalInSeconds(3600)
                 .build();
         mFirebaseRemoteConfig.setConfigSettingsAsync(configSettings);
 
-        // 1. Fetch the remote config from Firebase first
         mFirebaseRemoteConfig.fetchAndActivate().addOnCompleteListener(this, task -> {
-            // Fetch the minimum version you typed into the Firebase website
             long minimumRequiredVersion = mFirebaseRemoteConfig.getLong("minimum_required_version");
-
-            // Get the user's current app version
             long currentAppVersion = BuildConfig.VERSION_CODE;
-
-            // If they are lower than the minimum, prepare to force the update!
             boolean isHighPriority = currentAppVersion < minimumRequiredVersion;
 
-            // 2. Ask Google Play if there is an update
             appUpdateManager = AppUpdateManagerFactory.create(this);
             appUpdateManager.getAppUpdateInfo().addOnSuccessListener(appUpdateInfo -> {
-
                 boolean isUpdateAvailable = appUpdateInfo.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE;
 
                 if (isUpdateAvailable) {
                     try {
                         if (isHighPriority && appUpdateInfo.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)) {
-                            // FORCE the user to update (Full screen takeover)
                             appUpdateManager.startUpdateFlowForResult(
                                     appUpdateInfo,
                                     AppUpdateType.IMMEDIATE,
                                     this,
                                     UPDATE_REQUEST_CODE);
-
                         } else if (appUpdateInfo.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE)) {
-                            // POLITE background update (They can keep playing)
                             appUpdateManager.startUpdateFlowForResult(
                                     appUpdateInfo,
                                     AppUpdateType.FLEXIBLE,
@@ -274,9 +242,22 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    // ==========================================
+    // TOP-LEFT GOOGLE SIGN-IN & CLOUD SYNC BUTTON
+    // ==========================================
     private void setupTopLoginButton() {
         btnTopGoogleLogin = findViewById(R.id.btnTopGoogleLogin);
         if (btnTopGoogleLogin == null) return;
+
+        // Keep top-left button below the Android status bar when no banner ad is loaded
+        View bannerFrame = findViewById(R.id.bannerAdFrame);
+        if (bannerFrame != null) {
+            ViewCompat.setOnApplyWindowInsetsListener(bannerFrame, (v, windowInsets) -> {
+                Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.statusBars());
+                v.setPadding(v.getPaddingLeft(), insets.top, v.getPaddingRight(), v.getPaddingBottom());
+                return windowInsets;
+            });
+        }
 
         applySquishAnimation(btnTopGoogleLogin);
         updateTopLoginVisibility();
@@ -284,36 +265,50 @@ public class MainActivity extends AppCompatActivity {
         // Automatically hide/show whenever auth state changes anywhere in the app
         authStateListener = firebaseAuth -> updateTopLoginVisibility();
 
-        btnTopGoogleLogin.setOnClickListener(v -> {
-            btnTopGoogleLogin.setEnabled(false);
-            btnTopGoogleLogin.setText("Signing in...");
+        btnTopGoogleLogin.setOnClickListener(v -> showGoogleSyncDialog());
+    }
 
-            GoogleAuthHelper.signInWithGoogle(this, new GoogleAuthHelper.AuthCallback() {
-                @Override
-                public void onSuccess(com.google.firebase.auth.FirebaseUser user, boolean restoredCloudData) {
-                    btnTopGoogleLogin.setEnabled(true);
-                    btnTopGoogleLogin.setText("Sync / Login");
-                    updateTopLoginVisibility();
+    private void showGoogleSyncDialog() {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Sync Your Progress")
+                .setMessage("Sign in with Google to back up your XP, level, WPM records, and match history so you never lose your progress.")
+                .setIcon(R.drawable.ic_person)
+                .setPositiveButton("Sign in with Google", (dialog, which) -> startGoogleSignIn())
+                .setNegativeButton("Not Now", null)
+                .show();
+    }
 
-                    String msg = restoredCloudData
-                            ? "Welcome back! Progress restored from cloud."
-                            : "Synced with Google! Your progress is backed up.";
-                    android.widget.Toast.makeText(MainActivity.this, msg, android.widget.Toast.LENGTH_LONG).show();
-                }
+    private void startGoogleSignIn() {
+        if (btnTopGoogleLogin == null) return;
+        btnTopGoogleLogin.setEnabled(false);
+        btnTopGoogleLogin.setText("Syncing...");
 
-                @Override
-                public void onFailure(String errorMessage) {
-                    btnTopGoogleLogin.setEnabled(true);
-                    btnTopGoogleLogin.setText("Sync / Login");
-                    android.widget.Toast.makeText(MainActivity.this, "Login cancelled or failed", android.widget.Toast.LENGTH_SHORT).show();
-                }
-            });
+        GoogleAuthHelper.signInWithGoogle(this, new GoogleAuthHelper.AuthCallback() {
+            @Override
+            public void onSuccess(FirebaseUser user, boolean restoredCloudData) {
+                btnTopGoogleLogin.setEnabled(true);
+                btnTopGoogleLogin.setText("Sync / Login");
+                updateTopLoginVisibility();
+
+                String msg = restoredCloudData
+                        ? "Welcome back! Progress restored from cloud."
+                        : "Synced with Google! Your progress is backed up.";
+                Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show();
+            }
+
+            @Override
+            public void onFailure(String errorMessage) {
+                btnTopGoogleLogin.setEnabled(true);
+                btnTopGoogleLogin.setText("Sync / Login");
+                Toast.makeText(MainActivity.this, "Sign-in cancelled or failed", Toast.LENGTH_SHORT).show();
+            }
         });
     }
 
     public void updateTopLoginVisibility() {
         if (btnTopGoogleLogin == null) return;
-        if (CloudSyncManager.isSignedIn() || isProfileTabActive) {
+
+        if (CloudSyncManager.isSignedIn() || "PROFILE".equals(currentTab)) {
             btnTopGoogleLogin.setVisibility(View.GONE);
         } else {
             btnTopGoogleLogin.setVisibility(View.VISIBLE);
@@ -346,6 +341,7 @@ public class MainActivity extends AppCompatActivity {
                     activeFragment = profileFragment;
                     currentTab = "PROFILE";
                     if (tvMainTitle != null) tvMainTitle.setVisibility(View.GONE);
+                    updateTopLoginVisibility();
                     setupBottomNavigation();
                 }
             }
@@ -388,6 +384,7 @@ public class MainActivity extends AppCompatActivity {
                 iconProfile.setColorFilter(colorUnselected);
                 iconHistory.setColorFilter(colorUnselected);
             }
+            updateTopLoginVisibility();
         });
 
         tabHome.setOnClickListener(v -> {
@@ -396,9 +393,10 @@ public class MainActivity extends AppCompatActivity {
                         .setCustomAnimations(android.R.anim.fade_in, android.R.anim.fade_out)
                         .hide(activeFragment).show(homeFragment).commit();
                 activeFragment = homeFragment;
-                currentTab = "HOME";
             }
+            currentTab = "HOME";
             tvMainTitle.setVisibility(View.VISIBLE);
+            updateTopLoginVisibility();
 
             float targetX = tabHome.getX() + (tabHome.getWidth() / 2f) - (navIndicator.getWidth() / 2f);
             navIndicator.animate().cancel();
@@ -419,9 +417,10 @@ public class MainActivity extends AppCompatActivity {
                         .setCustomAnimations(android.R.anim.fade_in, android.R.anim.fade_out)
                         .hide(activeFragment).show(profileFragment).commit();
                 activeFragment = profileFragment;
-                currentTab = "PROFILE";
             }
+            currentTab = "PROFILE";
             tvMainTitle.setVisibility(View.GONE);
+            updateTopLoginVisibility();
 
             float targetX = tabProfile.getX() + (tabProfile.getWidth() / 2f) - (navIndicator.getWidth() / 2f);
             navIndicator.animate().cancel();
@@ -476,12 +475,10 @@ public class MainActivity extends AppCompatActivity {
         mFirebaseAnalytics.logEvent("session_start", null);
         checkInternetOnStart();
 
-        // --- NEW: HANDLE RESUMING FORCED UPDATES ---
         if (appUpdateManager != null) {
             appUpdateManager.getAppUpdateInfo().addOnSuccessListener(appUpdateInfo -> {
                 if (appUpdateInfo.updateAvailability() == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS) {
                     try {
-                        // If an Immediate update was in progress and the user minimized the app, force it again!
                         appUpdateManager.startUpdateFlowForResult(
                                 appUpdateInfo,
                                 AppUpdateType.IMMEDIATE,
@@ -493,7 +490,6 @@ public class MainActivity extends AppCompatActivity {
                 }
             });
         }
-        // -------------------------------------------
 
         networkReceiver = new BroadcastReceiver() {
             @Override
@@ -549,7 +545,6 @@ public class MainActivity extends AppCompatActivity {
                 .show();
     }
 
-
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
@@ -583,7 +578,6 @@ public class MainActivity extends AppCompatActivity {
                     iconHome.setColorFilter(colorUnselected);
                     iconHistory.setColorFilter(colorUnselected);
                     tvMainTitle.setVisibility(View.GONE);
-
                 } else {
                     centerOffset = tabHome.getX() + (tabHome.getWidth() / 2f) - (newPillWidth / 2f);
                     iconHome.setColorFilter(colorSelected);
@@ -591,13 +585,13 @@ public class MainActivity extends AppCompatActivity {
                     iconHistory.setColorFilter(colorUnselected);
                     tvMainTitle.setVisibility(View.VISIBLE);
                 }
+                updateTopLoginVisibility();
 
                 navIndicator.animate().cancel();
                 navIndicator.setX(centerOffset);
             }
         }
     }
-
 
     // ==========================================
     // UTILITY METHODS DELEGATED TO FRAGMENTS
@@ -620,7 +614,6 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
-
     public void showAdThenStart(Class<?> activity) {
         showAdThenStart(activity, null, null);
     }
@@ -639,71 +632,38 @@ public class MainActivity extends AppCompatActivity {
             String modeExtraKey
     ) {
         if (interstitialAd != null) {
-
             InterstitialAd adToShow = interstitialAd;
             interstitialAd = null;
 
             adToShow.setFullScreenContentCallback(
                     new FullScreenContentCallback() {
-
                         @Override
                         public void onAdDismissedFullScreenContent() {
                             loadInterstitialAd();
-
-                            startActivity(
-                                    buildStartIntent(
-                                            activity,
-                                            practiceMode,
-                                            modeExtraKey
-                                    )
-                            );
+                            startActivity(buildStartIntent(activity, practiceMode, modeExtraKey));
                         }
 
                         @Override
-                        public void onAdFailedToShowFullScreenContent(
-                                com.google.android.gms.ads.AdError adError
-                        ) {
+                        public void onAdFailedToShowFullScreenContent(com.google.android.gms.ads.AdError adError) {
                             loadInterstitialAd();
-
-                            startActivity(
-                                    buildStartIntent(
-                                            activity,
-                                            practiceMode,
-                                            modeExtraKey
-                                    )
-                            );
+                            startActivity(buildStartIntent(activity, practiceMode, modeExtraKey));
                         }
                     }
             );
 
             adToShow.show(MainActivity.this);
-
         } else {
-
-            startActivity(
-                    buildStartIntent(
-                            activity,
-                            practiceMode,
-                            modeExtraKey
-                    )
-            );
+            startActivity(buildStartIntent(activity, practiceMode, modeExtraKey));
         }
     }
 
-    private Intent buildStartIntent(
-            Class<?> activity,
-            String practiceMode,
-            String modeExtraKey
-    ) {
+    private Intent buildStartIntent(Class<?> activity, String practiceMode, String modeExtraKey) {
         Intent intent = new Intent(MainActivity.this, activity);
-
         if (practiceMode != null && modeExtraKey != null) {
             intent.putExtra(modeExtraKey, practiceMode);
         }
-
         return intent;
     }
-
 
     private Intent buildStartIntent(Class<?> activity, String practiceMode) {
         Intent intent = new Intent(MainActivity.this, activity);
@@ -712,6 +672,7 @@ public class MainActivity extends AppCompatActivity {
         }
         return intent;
     }
+
     public void showHowToPlayPopup() {
         View popupView = LayoutInflater.from(this).inflate(R.layout.layout_how_to_play_popup, null);
         final androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
@@ -748,14 +709,12 @@ public class MainActivity extends AppCompatActivity {
         });
 
         btnXpSystem.setOnClickListener(view -> {
-            // We use basic HTML tags here (<br> for line breaks, <b> for bold, and <a> for the link)
             String instruction = "<b>XP & LEVELING SYSTEM:</b><br><br>" +
                     "1. Play games to earn Base XP (Harder modes reward more XP).<br>" +
                     "2. Watch ads to earn extra 10 XP.<br>" +
                     "3. Fill your XP bar to Level Up and show off your typing rank!<br>" +
                     "4. Visit our <a href=\"https://pro-typer.vercel.app/#ranksandxp\">website</a> for more information on this.";
             setInAppHtmlLink(instruction, tvInstruction);
-
             buttonContainer.setVisibility(View.GONE);
         });
 
@@ -763,11 +722,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setInAppHtmlLink(String htmlText, android.widget.TextView textView) {
-        // 1. Parse the HTML
         CharSequence sequence = androidx.core.text.HtmlCompat.fromHtml(htmlText, androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY);
         SpannableStringBuilder spannableBuilder = new SpannableStringBuilder(sequence);
-
-        // 2. Find all the default HTML links
         URLSpan[] urls = spannableBuilder.getSpans(0, sequence.length(), URLSpan.class);
 
         for (URLSpan span : urls) {
@@ -775,14 +731,10 @@ public class MainActivity extends AppCompatActivity {
             int end = spannableBuilder.getSpanEnd(span);
             int flags = spannableBuilder.getSpanFlags(span);
 
-            // 3. Replace them with our custom click behavior
             ClickableSpan customClickableSpan = new ClickableSpan() {
                 @Override
                 public void onClick(View view) {
-                    String clickedUrl = span.getURL();
-
-                    // CALL YOUR IN-APP BROWSER METHOD HERE
-                    openInAppBrowser(clickedUrl);
+                    openInAppBrowser(span.getURL());
                 }
             };
 
@@ -795,14 +747,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void openInAppBrowser(String url) {
-        androidx.browser.customtabs.CustomTabsIntent.Builder builder = new androidx.browser.customtabs.CustomTabsIntent.Builder();
-        // Optional: Set toolbar color to match your app theme
-        // builder.setToolbarColor(ContextCompat.getColor(this, R.color.your_app_color));
-
-        androidx.browser.customtabs.CustomTabsIntent customTabsIntent = builder.build();
+        androidx.browser.customtabs.CustomTabsIntent customTabsIntent = new androidx.browser.customtabs.CustomTabsIntent.Builder().build();
         customTabsIntent.launchUrl(this, Uri.parse(url));
     }
-
 
     // ==========================================
     // ANIMATION ENGINES
@@ -988,7 +935,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onStart() {
         super.onStart();
         if (authStateListener != null) {
-            com.google.firebase.auth.FirebaseAuth.getInstance().addAuthStateListener(authStateListener);
+            FirebaseAuth.getInstance().addAuthStateListener(authStateListener);
         }
         updateTopLoginVisibility();
     }
@@ -997,7 +944,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onStop() {
         super.onStop();
         if (authStateListener != null) {
-            com.google.firebase.auth.FirebaseAuth.getInstance().removeAuthStateListener(authStateListener);
+            FirebaseAuth.getInstance().removeAuthStateListener(authStateListener);
         }
     }
 }

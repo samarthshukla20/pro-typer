@@ -28,9 +28,9 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:layout_marginBottom="12dp"
-            app:cardBackgroundColor="@color/bg_card"
+            app:cardBackgroundColor="@color/profile_card_bg"
             app:cardCornerRadius="16dp"
-            app:strokeColor="@color/border_unfocused"
+            app:strokeColor="@color/profile_stroke"
             app:strokeWidth="1dp">
 
             <LinearLayout

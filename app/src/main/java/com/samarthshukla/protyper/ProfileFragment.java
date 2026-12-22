@@ -25,6 +25,8 @@ import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
 
+import com.google.firebase.auth.FirebaseAuth;
+
 public class ProfileFragment extends Fragment {
 
     private TextView tvPlayerTitle, tvRankUpHint, tvXpEarned, tvXpRemaining, tvPlayerId;
@@ -38,6 +40,7 @@ public class ProfileFragment extends Fragment {
     private HorizontalScrollView rankScrollView;
     private DatabaseReference userRef;
     private ValueEventListener userListener;
+    private FirebaseAuth.AuthStateListener profileAuthListener;
 
     @Nullable
     @Override
@@ -92,6 +95,20 @@ public class ProfileFragment extends Fragment {
 
         setupCloudSyncCard();
 
+        profileAuthListener = firebaseAuth -> {
+            if (!isAdded()) return;
+
+            FirebaseUser user = firebaseAuth.getCurrentUser();
+
+            updateSyncCardUI();
+
+            if (user == null || user.isAnonymous()) {
+                resetProfileUI();
+            }
+
+            reloadDashboardForActiveAccount();
+        };
+
         cardTierKeystroke.setOnClickListener(v -> showBadgeDialog(
                 R.drawable.ic_keystroke, "Keystroke", "Levels 1 - 10", android.graphics.Color.parseColor("#64B5F6"),
                 "The starting line. You are learning the ropes and getting your fingers warmed up for the arena."
@@ -132,8 +149,6 @@ public class ProfileFragment extends Fragment {
                         .setPositiveButton("Sign Out", (dialog, which) -> {
                             GoogleAuthHelper.signOut(requireActivity(), () -> {
                                 if (!isAdded()) return;
-                                updateSyncCardUI();
-                                reloadDashboardForActiveAccount();
                                 Toast.makeText(getContext(), "Signed out", Toast.LENGTH_SHORT).show();
                             });
                         })
@@ -148,8 +163,6 @@ public class ProfileFragment extends Fragment {
                     public void onSuccess(FirebaseUser user, boolean restoredCloudData) {
                         if (!isAdded()) return;
                         btnGoogleSync.setEnabled(true);
-                        updateSyncCardUI();
-                        reloadDashboardForActiveAccount();
 
                         String msg = restoredCloudData
                                 ? "Welcome back! Your cloud progress has been restored."
@@ -169,11 +182,30 @@ public class ProfileFragment extends Fragment {
         });
     }
 
+    @Override
+    public void onStart() {
+        super.onStart();
+
+        if (profileAuthListener != null) {
+            FirebaseAuth.getInstance().addAuthStateListener(profileAuthListener);
+        }
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+
+        if (profileAuthListener != null) {
+            FirebaseAuth.getInstance().removeAuthStateListener(profileAuthListener);
+        }
+    }
+
     private void updateSyncCardUI() {
         if (tvSyncTitle == null || tvSyncStatus == null || btnGoogleSync == null) return;
 
         FirebaseUser user = CloudSyncManager.getCurrentUser();
-        if (user != null) {
+
+        if (user != null && !user.isAnonymous()) {
             String name = (user.getDisplayName() != null && !user.getDisplayName().isEmpty())
                     ? user.getDisplayName() : "Cloud Synced";
             tvSyncTitle.setText(name);
@@ -214,9 +246,8 @@ public class ProfileFragment extends Fragment {
         if (tvPlayerId != null) {
             if (userId == null || userId.isEmpty()) {
                 tvPlayerId.setText("Unknown ID");
-            } else if (CloudSyncManager.isSignedIn() && userId.length() > 12) {
-                tvPlayerId.setText(userId.substring(0, 12) + "...");
-            } else {
+            }
+            else {
                 tvPlayerId.setText(userId);
             }
         }
@@ -305,6 +336,28 @@ public class ProfileFragment extends Fragment {
             public void onCancelled(@NonNull DatabaseError error) {}
         };
         userRef.addValueEventListener(userListener);
+    }
+
+    private void resetProfileUI() {
+        tvPlayerTitle.setText("Keystroke");
+        tvRankUpHint.setText("Level 1 · Rank up at 500 XP");
+        tvXpEarned.setText("0 XP earned");
+        tvXpRemaining.setText("500 XP to go");
+
+        xpProgressBar.setProgress(0);
+
+        ivCurrentBadge.setImageResource(R.drawable.ic_keystroke);
+
+        tvProfileTopSpeed.setText("0 WPM");
+        tvProfileAvgSpeed.setText("0 WPM");
+        tvProfileMatches.setText("0");
+        tvProfileWinRate.setText("0 %");
+
+        if (tvPlayerId != null) {
+            tvPlayerId.setText("Loading...");
+        }
+
+        highlightActiveTier("Keystroke");
     }
 
     private void highlightActiveTier(String title) {

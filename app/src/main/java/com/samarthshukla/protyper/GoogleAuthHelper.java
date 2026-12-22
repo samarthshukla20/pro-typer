@@ -93,23 +93,36 @@ public class GoogleAuthHelper {
     }
 
     public static void signOut(Activity activity, Runnable onComplete) {
-        FirebaseAuth.getInstance().signOut();
-        CredentialManager credentialManager = CredentialManager.create(activity);
-        credentialManager.clearCredentialStateAsync(
-                new ClearCredentialStateRequest(),
-                new CancellationSignal(),
-                ContextCompat.getMainExecutor(activity),
-                new CredentialManagerCallback<Void, androidx.credentials.exceptions.ClearCredentialException>() {
-                    @Override
-                    public void onResult(Void result) {
-                        if (onComplete != null) onComplete.run();
-                    }
 
-                    @Override
-                    public void onError(@NonNull androidx.credentials.exceptions.ClearCredentialException e) {
-                        if (onComplete != null) onComplete.run();
+        // Sign out from Firebase immediately
+        FirebaseAuth.getInstance().signOut();
+
+        // Refresh the app UI immediately
+        if (onComplete != null) {
+            onComplete.run();
+        }
+
+        // Clear the saved Google credential separately
+        try {
+            CredentialManager credentialManager = CredentialManager.create(activity);
+
+            credentialManager.clearCredentialStateAsync(
+                    new ClearCredentialStateRequest(),
+                    new CancellationSignal(),
+                    ContextCompat.getMainExecutor(activity),
+                    new CredentialManagerCallback<Void, androidx.credentials.exceptions.ClearCredentialException>() {
+                        @Override
+                        public void onResult(Void result) {
+                        }
+
+                        @Override
+                        public void onError(@NonNull androidx.credentials.exceptions.ClearCredentialException e) {
+                        }
                     }
-                }
-        );
+            );
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 }

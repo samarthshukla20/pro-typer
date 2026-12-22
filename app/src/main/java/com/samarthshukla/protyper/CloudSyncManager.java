@@ -20,7 +20,8 @@ public class CloudSyncManager {
     }
 
     public static boolean isSignedIn() {
-        return FirebaseAuth.getInstance().getCurrentUser() != null;
+        FirebaseUser user = getCurrentUser();
+        return user != null && !user.isAnonymous();
     }
 
     public static FirebaseUser getCurrentUser() {
