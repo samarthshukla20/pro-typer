@@ -278,13 +278,55 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showGoogleSyncDialog() {
-        new MaterialAlertDialogBuilder(this)
-                .setTitle("Sync Your Progress")
-                .setMessage("Sign in with Google to back up your XP, level, WPM records, and match history so you never lose your progress.")
-                .setIcon(R.drawable.ic_person)
-                .setPositiveButton("Sign in with Google", (dialog, which) -> startGoogleSignIn())
-                .setNegativeButton("Not Now", null)
-                .show();
+
+        View dialogView = LayoutInflater.from(this)
+                .inflate(R.layout.dialog_google_sync, null);
+
+        MaterialButton btnSignIn =
+                dialogView.findViewById(R.id.btnDialogGoogleSignIn);
+
+        TextView btnNotNow =
+                dialogView.findViewById(R.id.btnDialogNotNow);
+
+        androidx.appcompat.app.AlertDialog dialog =
+                new MaterialAlertDialogBuilder(this)
+                        .setView(dialogView)
+                        .create();
+
+        dialog.setOnShowListener(d -> {
+
+            if (dialog.getWindow() != null) {
+                dialog.getWindow().setBackgroundDrawableResource(
+                        android.R.color.transparent
+                );
+            }
+
+            // Dialog entrance animation
+            dialogView.setAlpha(0f);
+            dialogView.setScaleX(0.88f);
+            dialogView.setScaleY(0.88f);
+
+            dialogView.animate()
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(280)
+                    .setInterpolator(
+                            new android.view.animation.DecelerateInterpolator()
+                    )
+                    .start();
+        });
+
+        btnSignIn.setOnClickListener(v -> {
+            dialog.dismiss();
+            startGoogleSignIn();
+        });
+
+        btnNotNow.setOnClickListener(v -> dialog.dismiss());
+
+        applySquishAnimation(btnSignIn);
+
+        dialog.show();
     }
 
     private void startGoogleSignIn() {
@@ -317,10 +359,47 @@ public class MainActivity extends AppCompatActivity {
     public void updateTopLoginVisibility() {
         if (btnTopGoogleLogin == null) return;
 
-        if (CloudSyncManager.isSignedIn() || "PROFILE".equals(currentTab)) {
-            btnTopGoogleLogin.setVisibility(View.GONE);
+        boolean shouldShow =
+                !CloudSyncManager.isSignedIn()
+                        && !"PROFILE".equals(currentTab);
+
+        if (shouldShow) {
+
+            if (btnTopGoogleLogin.getVisibility() != View.VISIBLE) {
+
+                btnTopGoogleLogin.animate().cancel();
+
+                btnTopGoogleLogin.setAlpha(0f);
+                btnTopGoogleLogin.setTranslationY(-18f);
+                btnTopGoogleLogin.setVisibility(View.VISIBLE);
+
+                btnTopGoogleLogin.animate()
+                        .alpha(1f)
+                        .translationY(0f)
+                        .setDuration(300)
+                        .setInterpolator(
+                                new android.view.animation.DecelerateInterpolator()
+                        )
+                        .start();
+            }
+
         } else {
-            btnTopGoogleLogin.setVisibility(View.VISIBLE);
+
+            if (btnTopGoogleLogin.getVisibility() == View.VISIBLE) {
+
+                btnTopGoogleLogin.animate().cancel();
+
+                btnTopGoogleLogin.animate()
+                        .alpha(0f)
+                        .translationY(-12f)
+                        .setDuration(180)
+                        .withEndAction(() -> {
+                            btnTopGoogleLogin.setVisibility(View.GONE);
+                            btnTopGoogleLogin.setAlpha(1f);
+                            btnTopGoogleLogin.setTranslationY(0f);
+                        })
+                        .start();
+            }
         }
     }
 
