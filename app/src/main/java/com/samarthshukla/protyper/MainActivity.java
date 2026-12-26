@@ -341,20 +341,50 @@ public class MainActivity extends AppCompatActivity {
                 btnTopGoogleLogin.setText("Sync / Login");
                 updateTopLoginVisibility();
 
-                String msg = restoredCloudData
-                        ? "Welcome back! Progress restored from cloud."
-                        : "Synced with Google! Your progress is backed up.";
-                Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show();
+                showSyncSuccessDialog(restoredCloudData);
             }
 
             @Override
             public void onFailure(String errorMessage) {
                 btnTopGoogleLogin.setEnabled(true);
                 btnTopGoogleLogin.setText("Sync / Login");
-                Toast.makeText(MainActivity.this, "Sign-in cancelled or failed", Toast.LENGTH_SHORT).show();
+                Toast.makeText(MainActivity.this, "Sign-in cancelled or failed. Please Retry.", Toast.LENGTH_SHORT).show();
             }
         });
     }
+
+    private void showSyncSuccessDialog(boolean restoredCloudData) {
+
+        View dialogView = LayoutInflater.from(this)
+                .inflate(R.layout.dialog_sync_success, null);
+
+        TextView message =
+                dialogView.findViewById(R.id.tvSyncSuccessMessage);
+
+        MaterialButton done =
+                dialogView.findViewById(R.id.btnSyncSuccessDone);
+
+        message.setText(restoredCloudData
+                ? "Welcome back! Your previous progress has been restored."
+                : "Your progress is now safely backed up to Google.");
+
+        androidx.appcompat.app.AlertDialog dialog =
+                new MaterialAlertDialogBuilder(this)
+                        .setView(dialogView)
+                        .setCancelable(true)
+                        .create();
+
+        done.setOnClickListener(v -> dialog.dismiss());
+
+        dialog.show();
+
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(
+                    android.R.color.transparent
+            );
+        }
+    }
+
 
     public void updateTopLoginVisibility() {
         if (btnTopGoogleLogin == null) return;

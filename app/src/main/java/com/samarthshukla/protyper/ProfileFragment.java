@@ -142,19 +142,63 @@ public class ProfileFragment extends Fragment {
         updateSyncCardUI();
 
         btnGoogleSync.setOnClickListener(v -> {
+
             if (CloudSyncManager.isSignedIn()) {
-                new MaterialAlertDialogBuilder(requireContext())
-                        .setTitle("Sign Out?")
-                        .setMessage("Your progress stays safely saved in the cloud and can be restored anytime you sign back in.")
-                        .setPositiveButton("Sign Out", (dialog, which) -> {
-                            GoogleAuthHelper.signOut(requireActivity(), () -> {
-                                if (!isAdded()) return;
-                                Toast.makeText(getContext(), "Signed out", Toast.LENGTH_SHORT).show();
-                            });
-                        })
-                        .setNegativeButton("Cancel", null)
-                        .show();
-            } else {
+
+                View dialogView = LayoutInflater.from(requireContext())
+                        .inflate(R.layout.dialog_profile_signout, null);
+
+                MaterialButton btnConfirm =
+                        dialogView.findViewById(R.id.btnConfirmSignOut);
+
+                TextView btnCancel =
+                        dialogView.findViewById(R.id.btnCancelSignOut);
+
+                androidx.appcompat.app.AlertDialog dialog =
+                        new MaterialAlertDialogBuilder(requireContext())
+                                .setView(dialogView)
+                                .create();
+
+                dialog.setOnShowListener(d -> {
+                    if (dialog.getWindow() != null) {
+                        dialog.getWindow().setBackgroundDrawableResource(
+                                android.R.color.transparent
+                        );
+                    }
+
+                    dialogView.setAlpha(0f);
+                    dialogView.setScaleX(0.88f);
+                    dialogView.setScaleY(0.88f);
+
+                    dialogView.animate()
+                            .alpha(1f)
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .setDuration(280)
+                            .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                            .start();
+                });
+
+                btnConfirm.setOnClickListener(view -> {
+                    dialog.dismiss();
+
+                    GoogleAuthHelper.signOut(requireActivity(), () -> {
+                        if (!isAdded()) return;
+
+                        Toast.makeText(
+                                getContext(),
+                                "Signed out",
+                                Toast.LENGTH_SHORT
+                        ).show();
+                    });
+                });
+
+                btnCancel.setOnClickListener(view -> dialog.dismiss());
+
+                dialog.show();
+
+            }
+            else {
                 btnGoogleSync.setEnabled(false);
                 btnGoogleSync.setText("Syncing...");
 
@@ -175,7 +219,7 @@ public class ProfileFragment extends Fragment {
                         if (!isAdded()) return;
                         btnGoogleSync.setEnabled(true);
                         updateSyncCardUI();
-                        Toast.makeText(getContext(), "Sign-in cancelled or failed", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(getContext(), "Sign-in cancelled or failed. Please try again.", Toast.LENGTH_SHORT).show();
                     }
                 });
             }

@@ -46,6 +46,7 @@
             app:iconGravity="textStart"
             app:iconPadding="8dp"
             app:iconSize="19dp"
+            app:iconTint="@null"
             app:strokeColor="@color/pro_blue_primary"
             app:strokeWidth="1.5dp" />
 
