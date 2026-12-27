@@ -1,0 +1,166 @@
+<ScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:fillViewport="true"
+    android:background="@drawable/bg_multiplayer_rules"
+    android:padding="20dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="MULTIPLAYER ARENA"
+            android:textColor="#80B9FF"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.12"/>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:text="HOW TO PLAY"
+            android:textColor="#FFFFFF"
+            android:textSize="25sp"
+            android:textStyle="bold"/>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:layout_marginBottom="18dp"
+            android:text="Everything you need to know before entering the arena."
+            android:textColor="#A9B9D0"
+            android:textSize="13sp"/>
+
+        <!-- Rule 1 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/bg_rules_card">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="01  ·  THE MATCH"
+                android:textColor="@color/pro_blue_primary"
+                android:textStyle="bold"
+                android:textSize="13sp"
+                android:fontFamily="@font/difficulty"/>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Both players type the same paragraph. You have 120 seconds to prove your speed."
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp"
+                android:fontFamily="@font/font"/>
+        </LinearLayout>
+
+        <!-- Rule 2 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/bg_rules_card">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="02  ·  HOW TO WIN"
+                android:textColor="@color/pro_blue_primary"
+                android:textStyle="bold"
+                android:textSize="13sp"
+                android:fontFamily="@font/difficulty"/>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Finish correctly first to win immediately. If time runs out, higher accuracy wins. If tied, higher WPM wins."
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp"
+                android:fontFamily="@font/font"/>
+        </LinearLayout>
+
+        <!-- Rule 3 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/bg_rules_card">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="03  ·  LEAVING THE MATCH"
+                android:textColor="@color/pro_blue_primary"
+                android:textStyle="bold"
+                android:textSize="13sp"
+                android:fontFamily="@font/difficulty"/>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Leaving the room gives the win to your opponent. If someone disconnects, the other player can wait or claim victory."
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp"
+                android:fontFamily="@font/font"/>
+        </LinearLayout>
+
+        <!-- Rule 4 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/bg_rules_card">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="04  ·  XP &amp; REWARDS"
+                android:textColor="@color/pro_blue_primary"
+                android:textStyle="bold"
+                android:textSize="13sp"
+                android:fontFamily="@font/difficulty"/>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="XP and win rates are tracked only in Random Matchmaking, not Friend Rooms."
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp"
+                android:fontFamily="@font/font"/>
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnRulesGotIt"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="18dp"
+            android:text="GOT IT · LET'S PLAY"
+            android:textColor="#FFFFFF"
+            android:textStyle="bold"
+            android:backgroundTint="#2869C7"
+            app:cornerRadius="14dp"/>
+
+    </LinearLayout>
+</ScrollView>

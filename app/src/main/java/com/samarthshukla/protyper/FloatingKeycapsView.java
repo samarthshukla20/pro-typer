@@ -159,7 +159,7 @@ public class FloatingKeycapsView extends View {
         keycapDrawable.setBounds(left, top, right, bottom);
 
         // 235 = approximately 92% opacity.
-        keycapDrawable.setAlpha(50);
+        keycapDrawable.setAlpha(25);
 
         keycapDrawable.draw(canvas);
 
