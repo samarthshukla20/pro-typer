@@ -1,11 +1,24 @@
-<ScrollView
+<com.google.android.material.card.MaterialCardView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:fillViewport="true"
-    android:background="@drawable/bg_multiplayer_rules"
-    android:padding="20dp">
+    android:layout_margin="32dp"
+    android:background="@android:color/transparent"
+    app:cardPreventCornerOverlap="false"
+    app:cardUseCompatPadding="true"
+    app:cardCornerRadius="24dp"
+    app:cardElevation="0dp"
+    app:cardBackgroundColor="@color/bg_card"
+    app:strokeColor="@color/pro_blue_primary"
+    app:strokeWidth="2dp"
+    app:contentPadding="24dp">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fillViewport="true"
+        android:background="@android:color/transparent">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -16,7 +29,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="MULTIPLAYER ARENA"
-            android:textColor="#80B9FF"
+            android:textColor="@color/text_secondary"
             android:textSize="11sp"
             android:textStyle="bold"
             android:letterSpacing="0.12"/>
@@ -26,7 +39,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="5dp"
             android:text="HOW TO PLAY"
-            android:textColor="#FFFFFF"
+            android:textColor="@color/text_primary"
             android:textSize="25sp"
             android:textStyle="bold"/>
 
@@ -36,7 +49,7 @@
             android:layout_marginTop="5dp"
             android:layout_marginBottom="18dp"
             android:text="Everything you need to know before entering the arena."
-            android:textColor="#A9B9D0"
+            android:textColor="@color/text_secondary"
             android:textSize="13sp"/>
 
         <!-- Rule 1 -->
@@ -163,4 +176,5 @@
             app:cornerRadius="14dp"/>
 
     </LinearLayout>
-</ScrollView>
+    </ScrollView>
+</com.google.android.material.card.MaterialCardView>
