@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="utf-8"?>
 <androidx.coordinatorlayout.widget.CoordinatorLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -6,10 +5,18 @@
     android:layout_height="match_parent"
     android:background="@color/bg_main">
 
+    <!-- Floating keycaps background -->
+    <com.samarthshukla.protyper.FloatingKeycapsView
+        android:id="@+id/multiplayerKeycapBackground"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- Main lobby content -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:padding="24dp">
+        android:padding="24dp"
+        android:background="@android:color/transparent">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/rulesButton"
@@ -27,7 +34,7 @@
             android:id="@+id/lobbyTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Multiplayer\nArena"
+            android:text="Multiplayer&#10;Arena"
             android:textAlignment="center"
             android:textSize="32sp"
             android:fontFamily="@font/font"
@@ -35,7 +42,7 @@
             app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
-            android:layout_marginTop="60dp"/>
+            android:layout_marginTop="60dp" />
 
         <LinearLayout
             android:id="@+id/statusContainer"
@@ -44,7 +51,9 @@
             android:orientation="vertical"
             android:gravity="center"
             app:layout_constraintTop_toBottomOf="@id/lobbyTitle"
-            app:layout_constraintBottom_toTopOf="@id/findMatchButton">
+            app:layout_constraintBottom_toTopOf="@id/findMatchButton"
+            android:clipChildren="false"
+            android:clipToPadding="false">
 
             <TextView
                 android:id="@+id/roomCodeDisplayTextView"
@@ -57,7 +66,57 @@
                 android:letterSpacing="0.15"
                 android:textColor="@color/pro_blue_primary"
                 android:visibility="gone"
-                android:layout_marginBottom="16dp"/>
+                android:layout_marginBottom="16dp" />
+
+            <FrameLayout
+                android:id="@+id/opponentSearchAnimation"
+                android:layout_width="280dp"
+                android:layout_height="112dp"
+                android:layout_gravity="center"
+                android:layout_marginBottom="12dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:visibility="gone">
+
+                <!-- Your avatar -->
+                <TextView
+                    android:id="@+id/yourSearchAvatar"
+                    android:layout_width="68dp"
+                    android:layout_height="68dp"
+                    android:layout_gravity="center_vertical|start"
+                    android:background="@drawable/bg_search_you"
+                    android:gravity="center"
+                    android:text="YOU"
+                    android:textColor="@android:color/white"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <!-- VS -->
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:text="VS"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <!-- Searching opponent -->
+                <TextView
+                    android:id="@+id/opponentSearchAvatar"
+                    android:layout_width="68dp"
+                    android:layout_height="68dp"
+                    android:layout_gravity="center_vertical|end"
+                    android:background="@drawable/bg_search_opponent"
+                    android:gravity="center"
+                    android:text="?"
+                    android:textColor="@android:color/white"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+            </FrameLayout>
 
             <TextView
                 android:id="@+id/statusTextView"
@@ -66,7 +125,7 @@
                 android:text="Ready to find a match"
                 android:textSize="18sp"
                 android:fontFamily="@font/difficulty"
-                android:textColor="@color/text_primary"/>
+                android:textColor="@color/text_primary" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/cancelMatchButton"
@@ -78,7 +137,8 @@
                 android:textSize="16sp"
                 android:fontFamily="@font/difficulty"
                 android:visibility="gone"
-                android:layout_marginTop="8dp"/>
+                android:layout_marginTop="8dp" />
+
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton
@@ -92,7 +152,7 @@
             app:backgroundTint="@color/pro_blue_primary"
             app:cornerRadius="16dp"
             app:layout_constraintBottom_toTopOf="@id/playWithFriendButton"
-            android:layout_marginBottom="16dp"/>
+            android:layout_marginBottom="16dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/playWithFriendButton"
@@ -107,10 +167,11 @@
             app:strokeWidth="2dp"
             app:cornerRadius="16dp"
             app:layout_constraintBottom_toBottomOf="parent"
-            android:layout_marginBottom="24dp"/>
+            android:layout_marginBottom="24dp" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 
+    <!-- Private room bottom sheet -->
     <LinearLayout
         android:id="@+id/bottomSheet"
         android:layout_width="match_parent"
@@ -128,7 +189,7 @@
             android:layout_height="4dp"
             android:layout_gravity="center_horizontal"
             android:background="@color/text_secondary"
-            android:layout_marginBottom="24dp"/>
+            android:layout_marginBottom="24dp" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -138,7 +199,7 @@
             android:textStyle="bold"
             android:fontFamily="@font/font"
             android:textColor="@color/text_primary"
-            android:layout_marginBottom="16dp"/>
+            android:layout_marginBottom="16dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/createRoomButton"
@@ -150,7 +211,7 @@
             android:textColor="@android:color/white"
             app:backgroundTint="@color/pro_blue_primary"
             app:cornerRadius="12dp"
-            android:layout_marginBottom="24dp"/>
+            android:layout_marginBottom="24dp" />
 
         <TextView
             android:layout_width="match_parent"
@@ -159,7 +220,7 @@
             android:textAlignment="center"
             android:textSize="12sp"
             android:textColor="@color/text_secondary"
-            android:layout_marginBottom="16dp"/>
+            android:layout_marginBottom="16dp" />
 
         <EditText
             android:id="@+id/roomCodeInput"
@@ -178,7 +239,7 @@
             android:letterSpacing="0.6"
             android:textSize="24sp"
             android:textStyle="bold"
-            android:layout_marginBottom="16dp"/>
+            android:layout_marginBottom="16dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/joinRoomButton"
@@ -190,7 +251,7 @@
             android:textColor="@color/pro_blue_primary"
             app:strokeColor="@color/pro_blue_primary"
             android:fontFamily="@font/difficulty"
-            app:cornerRadius="12dp"/>
+            app:cornerRadius="12dp" />
 
     </LinearLayout>
 

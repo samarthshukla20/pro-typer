@@ -80,6 +80,10 @@ public class MultiplayerLobbyActivity extends AppCompatActivity {
     private Runnable botRunnable;
     private final int BOT_TIMEOUT_MS = 5000; // Triggers after 5 seconds of waiting
 
+    private View opponentSearchAnimation;
+    private TextView opponentSearchAvatar;
+    private android.animation.AnimatorSet opponentPulseAnimator;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -115,6 +119,12 @@ public class MultiplayerLobbyActivity extends AppCompatActivity {
                 bottomSheetBehavior.setState(BottomSheetBehavior.STATE_HIDDEN);
             }
         });
+
+        opponentSearchAnimation =
+                findViewById(R.id.opponentSearchAnimation);
+
+        opponentSearchAvatar =
+                findViewById(R.id.opponentSearchAvatar);
 
         // Setup Cancel Button
         cancelMatchButton.setOnClickListener(v -> cancelOperation());
@@ -183,6 +193,92 @@ public class MultiplayerLobbyActivity extends AppCompatActivity {
         );
     }
 
+
+    private void startOpponentSearchAnimation() {
+
+        opponentSearchAvatar.setText("?");
+        opponentSearchAvatar.setTextSize(30);
+        opponentSearchAvatar.setBackgroundResource(
+                R.drawable.bg_search_opponent
+        );
+
+        opponentSearchAnimation.setVisibility(View.VISIBLE);
+
+        opponentSearchAvatar.setScaleX(1f);
+        opponentSearchAvatar.setScaleY(1f);
+        opponentSearchAvatar.setAlpha(1f);
+
+        android.animation.ObjectAnimator scaleX =
+                android.animation.ObjectAnimator.ofFloat(
+                        opponentSearchAvatar, "scaleX", 1f, 1.16f
+                );
+
+        android.animation.ObjectAnimator scaleY =
+                android.animation.ObjectAnimator.ofFloat(
+                        opponentSearchAvatar, "scaleY", 1f, 1.16f
+                );
+
+        android.animation.ObjectAnimator alpha =
+                android.animation.ObjectAnimator.ofFloat(
+                        opponentSearchAvatar, "alpha", 1f, 0.65f
+                );
+
+        opponentPulseAnimator = new android.animation.AnimatorSet();
+
+        opponentPulseAnimator.playTogether(scaleX, scaleY, alpha);
+
+        opponentPulseAnimator.setDuration(750);
+        opponentPulseAnimator.setInterpolator(
+                new android.view.animation.AccelerateDecelerateInterpolator()
+        );
+
+        scaleX.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        scaleY.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        alpha.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+
+        scaleX.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+        scaleY.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+        alpha.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+
+        opponentPulseAnimator.start();
+    }
+
+    private void showOpponentFound() {
+
+        if (opponentPulseAnimator != null) {
+            opponentPulseAnimator.cancel();
+            opponentPulseAnimator = null;
+        }
+
+        opponentSearchAnimation.setVisibility(View.VISIBLE);
+
+        opponentSearchAvatar.setBackgroundResource(
+                R.drawable.bg_search_opponent_found
+        );
+
+        opponentSearchAvatar.setText("OPP.");
+        opponentSearchAvatar.setTextSize(14);
+
+        opponentSearchAvatar.setScaleX(1f);
+        opponentSearchAvatar.setScaleY(1f);
+        opponentSearchAvatar.setAlpha(1f);
+    }
+
+    private void stopOpponentSearchAnimation() {
+
+        if (opponentPulseAnimator != null) {
+            opponentPulseAnimator.cancel();
+            opponentPulseAnimator = null;
+        }
+
+        opponentSearchAvatar.setScaleX(1f);
+        opponentSearchAvatar.setScaleY(1f);
+        opponentSearchAvatar.setAlpha(1f);
+
+        opponentSearchAnimation.setVisibility(View.GONE);
+    }
+
+
     // ==========================================
     // CANCELLATION LOGIC
     // ==========================================
@@ -190,6 +286,7 @@ public class MultiplayerLobbyActivity extends AppCompatActivity {
     private void cancelOperation() {
         stopStatusDotsAnimation();
         stopBotTimer(); // Stop the bot countdown if we cancel!
+        stopOpponentSearchAnimation();
 
         if ("RANDOM".equals(currentOperation)) {
             findingMatch = false;
@@ -238,6 +335,7 @@ public class MultiplayerLobbyActivity extends AppCompatActivity {
         cancelMatchButton.setVisibility(View.VISIBLE);
         statusTextView.setText("Finding a match");
         startStatusDotsAnimation();
+        startOpponentSearchAnimation();
 
         DatabaseReference matchmakingRef = mDatabase.child("matchmaking_queue");
         final String myUserId = userId;
@@ -335,7 +433,12 @@ public class MultiplayerLobbyActivity extends AppCompatActivity {
                                 stopStatusDotsAnimation();
                                 cancelMatchButton.setVisibility(View.GONE);
                                 statusTextView.setText("Arena found! Starting...");
-                                startGameActivity(gameSessionIdToCreate, false); // Random Match = False
+                                showOpponentFound();
+
+                                new Handler().postDelayed(
+                                        () -> startGameActivity(gameSessionIdToCreate, false),
+                                        1500
+                                );
                             });
                     return;
                 }
@@ -350,6 +453,7 @@ public class MultiplayerLobbyActivity extends AppCompatActivity {
                     stopStatusDotsAnimation();
                     cancelMatchButton.setVisibility(View.GONE);
                     statusTextView.setText("Arena found! Preparing...");
+                    showOpponentFound();
                     new Handler().postDelayed(() -> startGameActivity(finalGameSessionId, false), 1500);
                 } else if (currentData.child(userId).exists()) {
                     // Waiting in queue... start the bot countdown!
@@ -382,6 +486,9 @@ public class MultiplayerLobbyActivity extends AppCompatActivity {
                     stopStatusDotsAnimation();
                     cancelMatchButton.setVisibility(View.GONE);
                     statusTextView.setText("Arena found! Preparing...");
+
+                    showOpponentFound();
+
                     new Handler().postDelayed(() -> startGameActivity(gameSessionId, false), 1500);
                 }
             }
@@ -449,6 +556,7 @@ public class MultiplayerLobbyActivity extends AppCompatActivity {
                     stopStatusDotsAnimation();
                     cancelMatchButton.setVisibility(View.GONE);
                     statusTextView.setText("Arena found! Preparing...");
+                    showOpponentFound();
                     // Random Match = False (XP IS GIVEN FOR BOTS)
                     new Handler().postDelayed(() -> startGameActivity(gameSessionId, false), 1500);
                 });
@@ -556,6 +664,7 @@ public class MultiplayerLobbyActivity extends AppCompatActivity {
                                 stopStatusDotsAnimation();
                                 cancelMatchButton.setVisibility(View.GONE);
                                 statusTextView.setText("Arena found! Preparing...");
+                                showOpponentFound();
                                 new Handler().postDelayed(() -> startGameActivity(sessionId, true), 1500); // Friend Match = True
                             }
                         }
@@ -592,6 +701,7 @@ public class MultiplayerLobbyActivity extends AppCompatActivity {
     // ==========================================
 
     private void startGameActivity(String gameSessionId, boolean isFriendMatch) {
+        stopOpponentSearchAnimation();
         if (gameSessionId == null || gameSessionId.isEmpty()) {
             Toast.makeText(this, "Error: Invalid ID. Try again.", Toast.LENGTH_SHORT).show();
             cancelOperation();
@@ -636,19 +746,34 @@ public class MultiplayerLobbyActivity extends AppCompatActivity {
         return "The quick brown fox jumps over the lazy dog.";
     }
 
-    private void showRulesDialog() {
-        String rulesText = "• Both players type the same paragraph for 120 seconds.\n\n" +
-                "• First to finish correctly wins immediately.\n\n" +
-                "• If time runs out, higher accuracy wins. If tied, higher WPM wins.\n\n" +
-                "• Leaving the room gives the win to the other player.\n\n" +
-                "• If someone disconnects, the other player can wait or claim victory.\n\n" +
-                "• NOTE: XP and Win Rates are only tracked in Random Matchmaking, not Friend Rooms.";
 
-        new AlertDialog.Builder(this)
-                .setTitle("Match Rules")
-                .setMessage(rulesText)
-                .setPositiveButton("Got it", null)
-                .show();
+    private void showRulesDialog() {
+
+        View dialogView = getLayoutInflater().inflate(
+                R.layout.dialog_multiplayer_rules, null
+        );
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setView(dialogView)
+                .create();
+
+        MaterialButton gotItButton =
+                dialogView.findViewById(R.id.btnRulesGotIt);
+
+        gotItButton.setOnClickListener(v -> dialog.dismiss());
+
+        dialog.show();
+
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(
+                    android.R.color.transparent
+            );
+
+            dialog.getWindow().setLayout(
+                    (int) (getResources().getDisplayMetrics().widthPixels * 0.90),
+                    android.view.WindowManager.LayoutParams.WRAP_CONTENT
+            );
+        }
     }
 
     private void startStatusDotsAnimation() {
