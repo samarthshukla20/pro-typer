@@ -199,31 +199,130 @@ public class ProfileFragment extends Fragment {
 
             }
             else {
-                btnGoogleSync.setEnabled(false);
-                btnGoogleSync.setText("Syncing...");
-
-                GoogleAuthHelper.signInWithGoogle(requireActivity(), new GoogleAuthHelper.AuthCallback() {
-                    @Override
-                    public void onSuccess(FirebaseUser user, boolean restoredCloudData) {
-                        if (!isAdded()) return;
-                        btnGoogleSync.setEnabled(true);
-
-                        String msg = restoredCloudData
-                                ? "Welcome back! Your cloud progress has been restored."
-                                : "Account linked! Your progress is now backed up.";
-                        Toast.makeText(getContext(), msg, Toast.LENGTH_LONG).show();
-                    }
-
-                    @Override
-                    public void onFailure(String errorMessage) {
-                        if (!isAdded()) return;
-                        btnGoogleSync.setEnabled(true);
-                        updateSyncCardUI();
-                        Toast.makeText(getContext(), "Sign-in cancelled or failed. Please Retry.", Toast.LENGTH_SHORT).show();
-                    }
-                });
+                showGoogleSignInDialog();
             }
         });
+    }
+
+
+    private void showGoogleSignInDialog() {
+
+        View dialogView = LayoutInflater.from(requireContext())
+                .inflate(R.layout.dialog_google_sync, null);
+
+        MaterialButton btnSignIn =
+                dialogView.findViewById(R.id.btnDialogGoogleSignIn);
+
+        TextView btnNotNow =
+                dialogView.findViewById(R.id.btnDialogNotNow);
+
+        androidx.appcompat.app.AlertDialog dialog =
+                new MaterialAlertDialogBuilder(requireContext())
+                        .setView(dialogView)
+                        .create();
+
+        dialog.setOnShowListener(d -> {
+
+            if (dialog.getWindow() != null) {
+                dialog.getWindow().setBackgroundDrawableResource(
+                        android.R.color.transparent
+                );
+            }
+
+            // Same entrance animation as the Home popup
+            dialogView.setAlpha(0f);
+            dialogView.setScaleX(0.88f);
+            dialogView.setScaleY(0.88f);
+
+            dialogView.animate()
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(280)
+                    .setInterpolator(
+                            new android.view.animation.DecelerateInterpolator()
+                    )
+                    .start();
+        });
+
+        btnSignIn.setOnClickListener(view -> {
+
+            dialog.dismiss();
+
+            if (!isAdded()) return;
+
+            btnGoogleSync.setEnabled(false);
+            btnGoogleSync.setText("Syncing...");
+
+            GoogleAuthHelper.signInWithGoogle(
+                    requireActivity(),
+                    new GoogleAuthHelper.AuthCallback() {
+
+                        @Override
+                        public void onSuccess(
+                                FirebaseUser user,
+                                boolean restoredCloudData) {
+
+                            if (!isAdded()) return;
+
+                            btnGoogleSync.setEnabled(true);
+                            updateSyncCardUI();
+                            reloadDashboardForActiveAccount();
+
+                            showSyncSuccessDialog(restoredCloudData);
+                        }
+
+                        @Override
+                        public void onFailure(String errorMessage) {
+
+                            if (!isAdded()) return;
+
+                            btnGoogleSync.setEnabled(true);
+                            updateSyncCardUI();
+
+                            Toast.makeText(
+                                    getContext(),
+                                    "Sign-in cancelled or failed",
+                                    Toast.LENGTH_SHORT
+                            ).show();
+                        }
+                    }
+            );
+        });
+
+        btnNotNow.setOnClickListener(view -> dialog.dismiss());
+
+        ((MainActivity) requireActivity()).applySquishAnimation(btnSignIn);
+
+        dialog.show();
+    }
+
+    private void showSyncSuccessDialog(boolean restoredCloudData) {
+
+        View dialogView = LayoutInflater.from(requireContext())
+                .inflate(R.layout.dialog_sync_success, null);
+
+        TextView tvMessage = dialogView.findViewById(R.id.tvSyncSuccessMessage);
+        MaterialButton btnContinue = dialogView.findViewById(R.id.btnSyncSuccessDone);
+
+        tvMessage.setText(restoredCloudData
+                ? "Your cloud progress has been restored successfully."
+                : "Your progress is now backed up to the cloud.");
+
+        androidx.appcompat.app.AlertDialog dialog =
+                new MaterialAlertDialogBuilder(requireContext())
+                        .setView(dialogView)
+                        .create();
+
+        btnContinue.setOnClickListener(v -> dialog.dismiss());
+
+        dialog.show();
+
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(
+                    android.R.color.transparent
+            );
+        }
     }
 
     @Override
