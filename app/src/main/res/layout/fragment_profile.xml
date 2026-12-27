@@ -444,7 +444,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="LIFETIME STATS"
+            android:text="MULTIPLAYER STATS"
             android:textColor="@color/pro_blue_primary"
             android:textSize="14sp"
             android:textStyle="bold"

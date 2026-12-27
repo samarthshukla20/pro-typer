@@ -966,14 +966,74 @@ public class MultiplayerGameActivity extends AppCompatActivity {
         });
     }
 
-    private void launchResultScreen(String resultType, String reason, int myWpm, int myAcc, int oppWpm, int oppAcc, String winnerId) {
+
+    private void launchResultScreen(
+            String resultType,
+            String reason,
+            int myWpm,
+            int myAcc,
+            int oppWpm,
+            int oppAcc,
+            String winnerId
+    ) {
+
         if (!isFriendMatch) {
+
             boolean isWin = "win".equals(resultType);
-            StatsManager.saveMultiplayerStats(userId, myWpm, isWin);
+
+            StatsManager.saveMultiplayerStats(
+                    userId,
+                    myWpm,
+                    isWin,
+                    (success, errorMessage) -> {
+
+                        if (!success) {
+                            Toast.makeText(
+                                    this,
+                                    "Could not save match stats: " + errorMessage,
+                                    Toast.LENGTH_LONG
+                            ).show();
+                        }
+
+                        openResultActivity(
+                                resultType,
+                                myWpm,
+                                myAcc,
+                                oppWpm,
+                                oppAcc,
+                                winnerId
+                        );
+                    }
+            );
+
+        } else {
+
+            openResultActivity(
+                    resultType,
+                    myWpm,
+                    myAcc,
+                    oppWpm,
+                    oppAcc,
+                    winnerId
+            );
         }
+    }
+
+    private void openResultActivity(
+            String resultType,
+            int myWpm,
+            int myAcc,
+            int oppWpm,
+            int oppAcc,
+            String winnerId
+    ) {
 
         try {
-            Intent intent = new Intent(this, ResultActivity.class);
+            Intent intent = new Intent(
+                    this,
+                    ResultActivity.class
+            );
+
             intent.putExtra(ResultActivity.EXTRA_RESULT_TYPE, resultType);
             intent.putExtra(ResultActivity.EXTRA_MY_WPM, myWpm);
             intent.putExtra(ResultActivity.EXTRA_MY_ACC, myAcc);
@@ -988,8 +1048,14 @@ public class MultiplayerGameActivity extends AppCompatActivity {
 
             startActivityForResult(intent, 1000);
         } catch (Exception e) {
-            Toast.makeText(this, (resultType.equals("win") ? "You won!" : "You lost!"), Toast.LENGTH_LONG).show();
-            new Handler(Looper.getMainLooper()).postDelayed(this::finish, 1200);
+
+            Toast.makeText(
+                    this,
+                    "Could not open result screen.",
+                    Toast.LENGTH_SHORT
+            ).show();
+
+            finish();
         }
     }
 

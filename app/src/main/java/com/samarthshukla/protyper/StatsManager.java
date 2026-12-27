@@ -20,40 +20,103 @@ public class StatsManager {
     }
 
     // 1. MULTIPLAYER ENGINE (Tracks Wins, Matches, and Speeds)
-    public static void saveMultiplayerStats(String userId, int currentWpm, boolean isWin) {
-        if (userId == null || userId.isEmpty()) return;
-        DatabaseReference statsRef = FirebaseDatabase.getInstance().getReference("users").child(userId);
 
-        statsRef.addListenerForSingleValueEvent(new ValueEventListener() {
-            @Override
-            public void onDataChange(@NonNull DataSnapshot snapshot) {
-                // Safely grab existing stats (or default to 0 if brand-new player)
-                int highestWpm = snapshot.hasChild("highest_wpm") ? snapshot.child("highest_wpm").getValue(Integer.class) : 0;
-                int totalMatches = snapshot.hasChild("total_matches") ? snapshot.child("total_matches").getValue(Integer.class) : 0;
-                int multiplayerMatches = snapshot.hasChild("multiplayer_matches") ? snapshot.child("multiplayer_matches").getValue(Integer.class) : 0;
-                int matchesWon = snapshot.hasChild("matches_won") ? snapshot.child("matches_won").getValue(Integer.class) : 0;
-                int totalWpmSum = snapshot.hasChild("total_wpm_sum") ? snapshot.child("total_wpm_sum").getValue(Integer.class) : 0;
-
-                // Calculate the new math
-                if (currentWpm > highestWpm) highestWpm = currentWpm; // NEW RECORD!
-                totalMatches++;
-                multiplayerMatches++;
-                if (isWin) matchesWon++;
-                totalWpmSum += currentWpm; // Used to calculate Average WPM later
-
-                // Package it up and fire it off to Firebase
-                HashMap<String, Object> updates = new HashMap<>();
-                updates.put("highest_wpm", highestWpm);
-                updates.put("total_matches", totalMatches);
-                updates.put("multiplayer_matches", multiplayerMatches);
-                updates.put("matches_won", matchesWon);
-                updates.put("total_wpm_sum", totalWpmSum);
-
-                statsRef.updateChildren(updates);
+    public static void saveMultiplayerStats(
+            String userId,
+            int currentWpm,
+            boolean isWin,
+            SaveCallback callback
+    ) {
+        if (userId == null || userId.isEmpty()) {
+            if (callback != null) {
+                callback.onComplete(false, "Invalid user ID");
             }
-            @Override public void onCancelled(@NonNull DatabaseError error) {}
+            return;
+        }
+
+        DatabaseReference statsRef = FirebaseDatabase.getInstance()
+                .getReference("users")
+                .child(userId);
+
+        statsRef.runTransaction(new Transaction.Handler() {
+
+            @NonNull
+            @Override
+            public Transaction.Result doTransaction(
+                    @NonNull MutableData currentData
+            ) {
+
+                Integer highest = currentData.child("highest_wpm")
+                        .getValue(Integer.class);
+
+                Integer matches = currentData.child("total_matches")
+                        .getValue(Integer.class);
+
+                Integer multiplayer = currentData.child("multiplayer_matches")
+                        .getValue(Integer.class);
+
+                Integer wins = currentData.child("matches_won")
+                        .getValue(Integer.class);
+
+                Integer wpmSum = currentData.child("total_wpm_sum")
+                        .getValue(Integer.class);
+
+                int highestWpm = highest == null ? 0 : highest;
+                int totalMatches = matches == null ? 0 : matches;
+                int multiplayerMatches = multiplayer == null ? 0 : multiplayer;
+                int matchesWon = wins == null ? 0 : wins;
+                int totalWpmSum = wpmSum == null ? 0 : wpmSum;
+
+                currentData.child("highest_wpm")
+                        .setValue(Math.max(highestWpm, currentWpm));
+
+                currentData.child("total_matches")
+                        .setValue(totalMatches + 1);
+
+                currentData.child("multiplayer_matches")
+                        .setValue(multiplayerMatches + 1);
+
+                currentData.child("matches_won")
+                        .setValue(matchesWon + (isWin ? 1 : 0));
+
+                currentData.child("total_wpm_sum")
+                        .setValue(totalWpmSum + currentWpm);
+
+                return Transaction.success(currentData);
+            }
+
+            @Override
+            public void onComplete(
+                    DatabaseError error,
+                    boolean committed,
+                    DataSnapshot snapshot
+            ) {
+
+                if (callback != null) {
+                    if (error == null && committed) {
+                        callback.onComplete(true, null);
+                    } else {
+                        callback.onComplete(
+                                false,
+                                error != null
+                                        ? error.getMessage()
+                                        : "Stats update was not committed"
+                        );
+                    }
+                }
+            }
         });
     }
+
+    // Keep the old method for existing calls that don't need a callback.
+    public static void saveMultiplayerStats(
+            String userId,
+            int currentWpm,
+            boolean isWin
+    ) {
+        saveMultiplayerStats(userId, currentWpm, isWin, null);
+    }
+
 
     // 2. SOLO ENGINE (Protects Win Rate, updates everything else)
     public static void saveSoloStats(String userId, int currentWpm) {
@@ -80,6 +143,10 @@ public class StatsManager {
             }
             @Override public void onCancelled(@NonNull DatabaseError error) {}
         });
+    }
+
+    public interface SaveCallback {
+        void onComplete(boolean success, String errorMessage);
     }
 
 

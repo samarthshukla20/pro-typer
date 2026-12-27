@@ -219,7 +219,7 @@ public class ProfileFragment extends Fragment {
                         if (!isAdded()) return;
                         btnGoogleSync.setEnabled(true);
                         updateSyncCardUI();
-                        Toast.makeText(getContext(), "Sign-in cancelled or failed. Please try again.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(getContext(), "Sign-in cancelled or failed. Please Retry.", Toast.LENGTH_SHORT).show();
                     }
                 });
             }

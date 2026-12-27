@@ -122,32 +122,65 @@ public class MultiplayerLobbyActivity extends AppCompatActivity {
         statusTextView.setText("Signing in...");
         rulesButton.setOnClickListener(v -> showRulesDialog());
 
-        signInAnonymously();
+        initializeMultiplayerAuth();
     }
 
-    private void signInAnonymously() {
-        mAuth.signInAnonymously().addOnCompleteListener(this, new OnCompleteListener<AuthResult>() {
-            @Override
-            public void onComplete(@NonNull Task<AuthResult> task) {
-                if (task.isSuccessful()) {
-                    userId = mAuth.getCurrentUser().getUid();
-                    statusTextView.setText("READY TO FIND A MATCH");
+    private void initializeMultiplayerAuth() {
 
-                    // Enable Matchmaking
-                    findMatchButton.setVisibility(View.VISIBLE);
-                    findMatchButton.setEnabled(true);
-                    findMatchButton.setOnClickListener(v -> findMatch());
+        if (mAuth.getCurrentUser() != null) {
 
-                    // Enable Private Rooms
-                    createRoomButton.setOnClickListener(v -> createPrivateRoom());
-                    joinRoomButton.setOnClickListener(v -> joinPrivateRoom(roomCodeInput.getText().toString().trim().toUpperCase()));
+            // Preserve the currently signed-in Google or guest account
+            userId = XpManager.getGlobalUserId(this);
+            setupMultiplayerButtons();
 
-                } else {
-                    Toast.makeText(MultiplayerLobbyActivity.this, "Authentication failed.", Toast.LENGTH_SHORT).show();
-                    statusTextView.setText("Authentication failed. Please restart.");
-                }
-            }
-        });
+        } else {
+
+            // Only create an anonymous Firebase account when no user exists
+            statusTextView.setText("Signing in...");
+
+            mAuth.signInAnonymously()
+                    .addOnCompleteListener(this, task -> {
+
+                        if (task.isSuccessful()
+                                && mAuth.getCurrentUser() != null) {
+
+                            userId = XpManager.getGlobalUserId(this);
+                            setupMultiplayerButtons();
+
+                        } else {
+
+                            Toast.makeText(
+                                    MultiplayerLobbyActivity.this,
+                                    "Authentication failed.",
+                                    Toast.LENGTH_SHORT
+                            ).show();
+
+                            statusTextView.setText(
+                                    "Authentication failed. Please restart."
+                            );
+                        }
+                    });
+        }
+    }
+
+    private void setupMultiplayerButtons() {
+
+        statusTextView.setText("READY TO FIND A MATCH");
+
+        findMatchButton.setVisibility(View.VISIBLE);
+        findMatchButton.setEnabled(true);
+        findMatchButton.setOnClickListener(v -> findMatch());
+
+        createRoomButton.setOnClickListener(v -> createPrivateRoom());
+
+        joinRoomButton.setOnClickListener(v ->
+                joinPrivateRoom(
+                        roomCodeInput.getText()
+                                .toString()
+                                .trim()
+                                .toUpperCase()
+                )
+        );
     }
 
     // ==========================================
