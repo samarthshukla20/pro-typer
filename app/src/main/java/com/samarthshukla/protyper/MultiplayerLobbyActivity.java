@@ -610,11 +610,44 @@ public class MultiplayerLobbyActivity extends AppCompatActivity {
                     mDatabase.child("game_sessions").child(gameSessionId)
                             .setValue(gameData)
                             .addOnCompleteListener(task -> {
-                                roomRef.child("gameSessionId").setValue(gameSessionId);
+
+                                if (!task.isSuccessful()) {
+                                    cancelOperation();
+                                    Toast.makeText(
+                                            MultiplayerLobbyActivity.this,
+                                            "Failed to create match.",
+                                            Toast.LENGTH_SHORT
+                                    ).show();
+                                    return;
+                                }
+
+                                // Show the same opponent-found animation as the joiner
                                 stopStatusDotsAnimation();
                                 cancelMatchButton.setVisibility(View.GONE);
                                 statusTextView.setText("Match found! Starting...");
-                                startGameActivity(gameSessionId, true); // Friend Match = True
+
+                                showOpponentFound();
+
+                                // Notify the joining player
+                                roomRef.child("gameSessionId").setValue(gameSessionId)
+                                        .addOnCompleteListener(roomTask -> {
+
+                                            if (!roomTask.isSuccessful()) {
+                                                cancelOperation();
+                                                Toast.makeText(
+                                                        MultiplayerLobbyActivity.this,
+                                                        "Failed to start room.",
+                                                        Toast.LENGTH_SHORT
+                                                ).show();
+                                                return;
+                                            }
+
+                                            // Give both players time to see the animation
+                                            new Handler().postDelayed(
+                                                    () -> startGameActivity(gameSessionId, true),
+                                                    1500
+                                            );
+                                        });
                             });
                 }
             }
