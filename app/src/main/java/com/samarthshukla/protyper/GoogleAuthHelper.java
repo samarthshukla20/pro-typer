@@ -2,6 +2,8 @@ package com.samarthshukla.protyper;
 
 import android.app.Activity;
 import android.os.CancellationSignal;
+import android.util.Log;
+
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 import androidx.credentials.Credential;
@@ -12,7 +14,10 @@ import androidx.credentials.GetCredentialRequest;
 import androidx.credentials.GetCredentialResponse;
 import androidx.credentials.ClearCredentialStateRequest;
 import androidx.credentials.exceptions.GetCredentialException;
+import androidx.credentials.exceptions.NoCredentialException;
+
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import com.google.firebase.auth.AuthCredential;
 import com.google.firebase.auth.FirebaseAuth;
@@ -62,10 +67,91 @@ public class GoogleAuthHelper {
 
                     @Override
                     public void onError(@NonNull GetCredentialException e) {
-                        callback.onFailure(e.getMessage());
+
+                        Log.e("GoogleAuthHelper",
+                                "Credential Manager Error: " + e.getMessage(), e);
+
+                        if (e instanceof NoCredentialException) {
+
+                            // Fallback to Google's dedicated Sign in with Google button flow
+                            GetSignInWithGoogleOption signInOption =
+                                    new GetSignInWithGoogleOption.Builder(
+                                            activity.getString(R.string.default_web_client_id)
+                                    ).build();
+
+                            GetCredentialRequest fallbackRequest =
+                                    new GetCredentialRequest.Builder()
+                                            .addCredentialOption(signInOption)
+                                            .build();
+
+                            credentialManager.getCredentialAsync(
+                                    activity,
+                                    fallbackRequest,
+                                    new CancellationSignal(),
+                                    ContextCompat.getMainExecutor(activity),
+                                    new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+
+                                        @Override
+                                        public void onResult(GetCredentialResponse result) {
+                                            handleGoogleCredential(activity, result, callback);
+                                        }
+
+                                        @Override
+                                        public void onError(@NonNull GetCredentialException fallbackError) {
+                                            Log.e("GoogleAuthHelper",
+                                                    "Google button flow failed: "
+                                                            + fallbackError.getMessage(),
+                                                    fallbackError);
+
+                                            callback.onFailure(
+                                                    "Google sign-in failed. Please try again."
+                                            );
+                                        }
+                                    }
+                            );
+
+                        } else {
+                            callback.onFailure(e.getMessage() != null
+                                    ? e.getMessage()
+                                    : "Google sign-in failed.");
+                        }
                     }
                 }
         );
+    }
+
+    private static void handleGoogleCredential(
+            Activity activity,
+            GetCredentialResponse result,
+            AuthCallback callback
+    ) {
+        Credential credential = result.getCredential();
+
+        if (credential instanceof CustomCredential
+                && credential.getType().equals(
+                GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL)) {
+
+            try {
+                GoogleIdTokenCredential googleCred =
+                        GoogleIdTokenCredential.createFrom(
+                                credential.getData()
+                        );
+
+                exchangeTokenWithFirebase(
+                        activity,
+                        googleCred.getIdToken(),
+                        callback
+                );
+
+            } catch (Exception e) {
+                callback.onFailure(
+                        "Failed to parse Google token: " + e.getMessage()
+                );
+            }
+
+        } else {
+            callback.onFailure("Unsupported credential type.");
+        }
     }
 
 
