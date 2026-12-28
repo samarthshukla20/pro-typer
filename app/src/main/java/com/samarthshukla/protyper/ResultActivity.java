@@ -22,6 +22,7 @@ public class ResultActivity extends AppCompatActivity {
     public static final String EXTRA_OPP_ACC = "extra_opp_acc";
     public static final String EXTRA_WINNER_ID = "extra_winner_id";
     public static final String EXTRA_YOUR_ID = "extra_your_id";
+    public static final String EXTRA_MATCH_ID = "extra_match_id";
 
     private String userId;
     private int cachedTotalXp = 0;
@@ -47,6 +48,7 @@ public class ResultActivity extends AppCompatActivity {
         int myWpm = i.getIntExtra(EXTRA_MY_WPM, 0);
         int myAcc = i.getIntExtra(EXTRA_MY_ACC, 0);
         userId = i.getStringExtra(EXTRA_YOUR_ID);
+        String matchId = getIntent().getStringExtra("matchId");
 
         // Retrieve the pre-fetched XP data & Friend Match Flag!
         cachedTotalXp = i.getIntExtra("cachedTotalXp", 0);
@@ -82,7 +84,7 @@ public class ResultActivity extends AppCompatActivity {
             if (isFriendMatch) {
                 showFriendlyMatchUi(); // Kills the XP engine and hides the bar
             } else {
-                animateXpAndSave(myWpm, myAcc, resultType); // Ranked match! Reward them!
+                animateXpAndSave(myWpm, myAcc, resultType, matchId); // Ranked match! Reward them!
             }
         }
 
@@ -237,7 +239,12 @@ public class ResultActivity extends AppCompatActivity {
     // ==========================================
     // MULTIPLAYER XP ANIMATION ENGINE (RANKED)
     // ==========================================
-    private void animateXpAndSave(int wpm, int finalAccuracy, String resultType) {
+    private void animateXpAndSave(
+            int wpm,
+            int finalAccuracy,
+            String resultType,
+            String matchId
+    ) {
         TextView baseXpText = findViewById(R.id.baseXpText);
         TextView resultXpText = findViewById(R.id.resultXpText);
         TextView milestoneXpText = findViewById(R.id.milestoneXpText);
@@ -305,7 +312,7 @@ public class ResultActivity extends AppCompatActivity {
                     cachedLevel++;
                 }
 
-                XpManager.saveXpToFirebase(userId, totalEarnedXp);
+                XpManager.saveXpToFirebase(userId, totalEarnedXp, matchId);
 
                 boolean didLevelUp = (cachedLevel > oldLevel);
 

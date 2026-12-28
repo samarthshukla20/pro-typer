@@ -2,6 +2,8 @@ package com.samarthshukla.protyper;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.util.Log;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import com.google.firebase.auth.FirebaseAuth;
@@ -141,23 +143,111 @@ public class XpManager {
     // ==========================================
     // 6. GLOBAL FIREBASE SAVER
     // ==========================================
+    // Original XP saver for single-player modes
     public static void saveXpToFirebase(String userId, int xpToAdd) {
+
         if (userId == null || xpToAdd <= 0) return;
 
-        DatabaseReference userRef = FirebaseDatabase.getInstance().getReference("users").child(userId);
+        DatabaseReference userRef = FirebaseDatabase.getInstance()
+                .getReference("users")
+                .child(userId);
+
         userRef.runTransaction(new Transaction.Handler() {
+
+            @NonNull
+            @Override
+            public Transaction.Result doTransaction(
+                    @NonNull MutableData currentData
+            ) {
+
+                Integer currentXp =
+                        currentData.child("total_xp").getValue(Integer.class);
+
+                if (currentXp == null) currentXp = 0;
+
+                Integer currentLevel =
+                        currentData.child("level").getValue(Integer.class);
+
+                if (currentLevel == null) currentLevel = 1;
+
+                int newTotalXp = currentXp + xpToAdd;
+                int newLevel = currentLevel;
+
+                while (newTotalXp >= getXpRequiredForNextLevel(newLevel)) {
+                    newLevel++;
+                }
+
+                currentData.child("total_xp").setValue(newTotalXp);
+                currentData.child("level").setValue(newLevel);
+                currentData.child("current_title")
+                        .setValue(getTitleForLevel(newLevel));
+
+                return Transaction.success(currentData);
+            }
+
+            @Override
+            public void onComplete(
+                    @Nullable DatabaseError error,
+                    boolean committed,
+                    @Nullable DataSnapshot currentData
+            ) {
+                if (error != null) {
+                    android.util.Log.e(
+                            "XpManager",
+                            "XP save failed: " + error.getMessage()
+                    );
+                }
+            }
+        });
+    }
+
+    public static void saveXpToFirebase(String userId, int xpToAdd, String matchId) {
+
+        if (userId == null || userId.isEmpty()
+                || xpToAdd <= 0
+                || matchId == null || matchId.isEmpty()) {
+            return;
+        }
+
+        DatabaseReference userRef = FirebaseDatabase.getInstance()
+                .getReference("users")
+                .child(userId);
+
+        userRef.runTransaction(new Transaction.Handler() {
+
             @NonNull
             @Override
             public Transaction.Result doTransaction(@NonNull MutableData currentData) {
-                Integer currentXp = currentData.child("total_xp").getValue(Integer.class);
-                if (currentXp == null) currentXp = 0;
 
-                Integer currentLevel = currentData.child("level").getValue(Integer.class);
-                if (currentLevel == null) currentLevel = 1;
+                // Check whether XP has already been awarded for this match
+                MutableData awardMarker = currentData
+                        .child("multiplayer_xp_awards")
+                        .child(matchId);
+
+                Boolean alreadyAwarded = awardMarker.getValue(Boolean.class);
+
+                if (Boolean.TRUE.equals(alreadyAwarded)) {
+                    return Transaction.abort();
+                }
+
+                Integer currentXp = currentData.child("total_xp")
+                        .getValue(Integer.class);
+
+                if (currentXp == null) {
+                    currentXp = 0;
+                }
+
+                Integer currentLevel = currentData.child("level")
+                        .getValue(Integer.class);
+
+                if (currentLevel == null) {
+                    currentLevel = 1;
+                }
 
                 int newTotalXp = currentXp + xpToAdd;
 
                 int newLevel = currentLevel;
+
                 while (newTotalXp >= getXpRequiredForNextLevel(newLevel)) {
                     newLevel++;
                 }
@@ -168,11 +258,23 @@ public class XpManager {
                 currentData.child("level").setValue(newLevel);
                 currentData.child("current_title").setValue(newTitle);
 
+                // Mark this match as already rewarded
+                awardMarker.setValue(true);
+
                 return Transaction.success(currentData);
             }
 
             @Override
-            public void onComplete(@Nullable DatabaseError error, boolean committed, @Nullable DataSnapshot currentData) {}
+            public void onComplete(
+                    @Nullable DatabaseError error,
+                    boolean committed,
+                    @Nullable DataSnapshot currentData
+            ) {
+                if (error != null) {
+                    Log.e("XpManager", "Failed to save multiplayer XP: "
+                            + error.getMessage());
+                }
+            }
         });
     }
 

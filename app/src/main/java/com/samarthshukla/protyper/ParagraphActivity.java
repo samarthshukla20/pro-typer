@@ -93,6 +93,7 @@ public class ParagraphActivity extends AppCompatActivity {
 
     private TextView countdownText;
     private View countdownDimBackground;
+    private boolean hasStartedXpAnimation = false;
 
     private String getCurrentDateTime() {
         String currentDateTime = new SimpleDateFormat("dd-MMM-yyyy hh:mm a", Locale.getDefault())
@@ -446,6 +447,7 @@ public class ParagraphActivity extends AppCompatActivity {
     }
 
     private void startNewGame() {
+        hasStartedXpAnimation = false;
         isGameOver = false;
         accuracy = 0;
         currentSessionAdXp = 0; // RESET VAULT
@@ -547,9 +549,14 @@ public class ParagraphActivity extends AppCompatActivity {
         autoScrollParagraph(typedText.length());
 
         if (typedText.length() == paragraphText.length() && isParagraphFullyTyped) {
-            paragraphEndTime = System.currentTimeMillis(); // <-- INSTANTLY LOCKS THE CLOCK!
+            if (isGameOver) return;
+            isGameOver = true;
+            paragraphEndTime = System.currentTimeMillis();
             inputField.setEnabled(false);
-            if (timer != null) timer.cancel();
+            if (timer != null) {
+                timer.cancel();
+                timer = null;
+            }
             accuracy = 100;
             showConfettiThenGameOver(accuracy);
         } else {
@@ -605,7 +612,7 @@ public class ParagraphActivity extends AppCompatActivity {
                 rootView.removeView(confetti);
                 rootView.removeView(dimBg);
 
-                if (isParagraphFullyTyped && !isGameOver) {
+                if (isParagraphFullyTyped) {
                     showCongratsCard(accuracy);
                 } else {
                     showGameOverCard(accuracy);
@@ -664,6 +671,12 @@ public class ParagraphActivity extends AppCompatActivity {
         TextView xpEarnedText = cardView.findViewById(R.id.xpEarnedText);
         android.widget.ProgressBar xpProgressBar = cardView.findViewById(R.id.xpProgressBar);
         TextView levelInfoText = cardView.findViewById(R.id.levelInfoText);
+
+        if (hasStartedXpAnimation) {
+            Log.w("ParagraphActivity", "Duplicate XP animation blocked");
+            return;
+        }
+        hasStartedXpAnimation = true;
 
         if (xpEarnedText == null || xpProgressBar == null) return;
 

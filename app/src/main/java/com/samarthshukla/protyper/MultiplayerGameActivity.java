@@ -76,6 +76,7 @@ public class MultiplayerGameActivity extends AppCompatActivity {
     private Runnable disconnectRunnable;
     private AlertDialog disconnectDialog;
     private static final int OPPONENT_RECONNECT_TIMEOUT_MS = 30000;
+    private boolean isResultLaunching = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -977,6 +978,13 @@ public class MultiplayerGameActivity extends AppCompatActivity {
             String winnerId
     ) {
 
+        if (isResultLaunching) {
+            Log.w(TAG, "Duplicate result launch blocked for match: " + gameSessionId);
+            return;
+        }
+
+        isResultLaunching = true;
+
         if (!isFriendMatch) {
 
             boolean isWin = "win".equals(resultType);
@@ -1034,6 +1042,7 @@ public class MultiplayerGameActivity extends AppCompatActivity {
                     ResultActivity.class
             );
 
+            intent.putExtra("matchId", gameSessionId);
             intent.putExtra(ResultActivity.EXTRA_RESULT_TYPE, resultType);
             intent.putExtra(ResultActivity.EXTRA_MY_WPM, myWpm);
             intent.putExtra(ResultActivity.EXTRA_MY_ACC, myAcc);
